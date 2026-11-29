@@ -46,3 +46,42 @@ describe('saving', () => {
     expect(loadDrawings('ETHUSDT')).toEqual([]);
   });
 });
+
+import { DrawHistory, cloneDrawing, extendLine, fibExtPrice, magnetSnap, nextMagnet, parseLevels, parsePrefs, validDrawing } from '@/lib/drawing-data';
+
+describe('toolbar upgrade rules', () => {
+  const bar = { open: 100, high: 110, low: 95, close: 105 };
+  it('magnet: strong always snaps, weak only when close, off never', () => {
+    expect(magnetSnap('strong', bar, 108, 0.5)).toBe(110);
+    expect(magnetSnap('weak', bar, 108, 0.5)).toBe(108);
+    expect(magnetSnap('weak', bar, 109.8, 0.5)).toBe(110);
+    expect(magnetSnap('off', bar, 109.8, 5)).toBe(109.8);
+    expect(nextMagnet('off')).toBe('weak'); expect(nextMagnet('weak')).toBe('strong'); expect(nextMagnet('strong')).toBe('off');
+  });
+  it('old saved magnet true becomes strong', () => {
+    expect(parsePrefs({ magnet: true }).magnet).toBe('strong');
+    expect(parsePrefs({ favs: ['trend', 'bogus'] }).favs).toEqual(['trend']);
+  });
+  it('undo and redo walk back and forward', () => {
+    const h = new DrawHistory(2), d = (id: string): Drawing => ({ id, kind: 'hline', a: { t: 0, p: 1 }, color: '#fff' });
+    h.record([]); h.record([d('1')]); h.record([d('1'), d('2')]);
+    expect(h.past.length).toBe(2);
+    const prev = h.undo([d('1'), d('2'), d('3')]); expect(prev?.length).toBe(2);
+    expect(h.redo(prev!)?.length).toBe(3);
+  });
+  it('fib extension projects the a→b move from c', () => {
+    expect(fibExtPrice({ t: 0, p: 100 }, { t: 1, p: 120 }, { t: 2, p: 110 }, 1.618)).toBeCloseTo(142.36);
+  });
+  it('extends a line to both chart edges', () => {
+    expect(extendLine(10, 10, 20, 20, 100, true, true)).toEqual([0, 0, 100, 100]);
+  });
+  it('clone moves later, gets a new id and unlocks', () => {
+    const c = cloneDrawing({ id: 'a', kind: 'trend', a: { t: 0, p: 1 }, b: { t: 60, p: 2 }, color: '#fff', locked: true }, 300, 'b');
+    expect(c).toEqual({ id: 'b', kind: 'trend', a: { t: 300, p: 1 }, b: { t: 360, p: 2 }, color: '#fff' });
+  });
+  it('parses custom fib levels and validates multi-point drawings', () => {
+    expect(parseLevels('1, 0.5, x, 0.5, 1.618')).toEqual([0.5, 1, 1.618]);
+    expect(validDrawing({ id: 'p', kind: 'path', a: { t: 0, p: 1 }, pts: [{ t: 0, p: 1 }], color: '#fff' })).toBe(false);
+    expect(validDrawing({ id: 'p', kind: 'channel', a: { t: 0, p: 1 }, b: { t: 1, p: 2 }, c: { t: 0, p: 3 }, color: '#fff' })).toBe(true);
+  });
+});
