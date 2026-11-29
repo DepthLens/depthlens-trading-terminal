@@ -319,7 +319,7 @@
 .lp-frame-bar .lp-frame-demo { margin-left: auto; padding: 1px 6px; border-radius: 5px; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--s-border); }
 @media (max-width: 400px) { .lp-frame-bar .lp-frame-sym { display: none; } }
 /* Tool sections: parts appear one by one (--d), the preview settles from a slight backward tilt. */
-.lp-seq { opacity: 0; transform: translateY(8px); transition: opacity .5s cubic-bezier(.16,1,.3,1), transform .5s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
+.lp-seq { }
 .lp-enter3d { opacity: 0; transform: perspective(1100px) rotateX(8deg) translateY(18px) scale(.98); transform-origin: 50% 100%; transition: opacity .6s ease-out, transform .6s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
 .lp-in .lp-seq, .lp-in .lp-enter3d { opacity: 1; transform: none; }
 /* Tool preview spin-in: each card spins in once around the vertical axis from its own side and ends flat. */
@@ -330,7 +330,7 @@
 @media (prefers-reduced-motion: reduce) { .lp-spin, .lp-in .lp-spin { opacity: 1; transform: none; transition: none; } }
 @media (prefers-reduced-motion: reduce) { .lp-seq, .lp-enter3d { opacity: 1; transform: none; transition: none; } .lp-frame { transform: none !important; } }
 .lp-play { position: absolute; inset: 0; margin: auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--s-gold); color: #080B11; }
-.lp-reveal { opacity: 0; transform: translateY(10px); transition: opacity .45s cubic-bezier(.16,1,.3,1), transform .45s cubic-bezier(.16,1,.3,1); }
+.lp-reveal { }
 .lp-reveal.lp-in, .lp-in .lp-reveal { opacity: 1; transform: none; }
 .lp-link { display: inline-flex; align-items: center; gap: 6px; color: var(--s-gold); font-size: 14px; font-weight: 600; text-underline-offset: 4px; }
 .lp-link:hover { text-decoration: underline; }
@@ -361,7 +361,7 @@
 .lp-chip:hover { border-color: color-mix(in oklab, var(--s-gold) 55%, var(--s-border)); color: var(--s-text); background: color-mix(in oklab, var(--s-gold) 7%, var(--s-surface)); transform: translateY(-2px); }
 .lp-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; color: var(--s-gold); border: 1px solid color-mix(in oklab, var(--s-text) 10%, transparent); background: linear-gradient(160deg, color-mix(in oklab, var(--s-text) 6%, var(--s-bg)), var(--s-bg)); box-shadow: 0 0 22px -6px color-mix(in oklab, var(--s-gold) 45%, transparent), inset 0 1px 0 color-mix(in oklab, var(--s-gold) 25%, transparent); }
 @media (hover: hover) and (min-width: 768px) {
-  .lp-frame { transition: transform .45s cubic-bezier(.2,.7,.2,1), box-shadow .5s, border-color .5s; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+  .lp-frame { transition: box-shadow .5s, border-color .5s; }
   .lp-frame:hover { border-color: color-mix(in oklab, var(--s-gold) 40%, var(--s-border)); box-shadow: 0 24px 50px -18px rgb(0 0 0 / .7), 0 0 30px -10px color-mix(in oklab, var(--s-gold) 35%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .lp-live { animation: none; } .lp-chip:hover, .lp-frame:hover { transform: none; } }
@@ -430,7 +430,7 @@ html.lp-smooth { scroll-behavior: smooth; }
 .lp-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 60; pointer-events: none; }
 .lp-progress-bar { height: 100%; background: var(--s-gold, #f5c518); transform: scaleX(0); transform-origin: left; }
 .lp-header { transition: background-color .3s ease, backdrop-filter .3s ease, box-shadow .3s ease; }
-.lp-header[data-scrolled] { background: color-mix(in oklab, var(--s-bg) 92%, transparent); backdrop-filter: blur(14px); box-shadow: 0 6px 20px -12px rgb(0 0 0 / .6); }
+.lp-header[data-scrolled-off] { background: color-mix(in oklab, var(--s-bg) 92%, transparent); backdrop-filter: blur(14px); box-shadow: 0 6px 20px -12px rgb(0 0 0 / .6); }
 @keyframes lp-word { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
 .lp-word { display: inline-block; animation: lp-word .55s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes lp-cta-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

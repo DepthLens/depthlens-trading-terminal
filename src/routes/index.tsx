@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { LandingScrollFx, WordReveal } from "@/components/site/LandingFx";
 import { PriceTicker } from "@/components/site/PriceTicker";
 import { ToolSection, type ToolInfo } from "@/components/site/ToolSection";
 import { TerminalChooser } from "@/components/site/TerminalChooser";
@@ -47,7 +46,6 @@ function Landing() {
   const headerRef = useRef<HTMLElement>(null);
   return (
     <div className="dl-site flex min-h-dvh flex-col">
-      <LandingScrollFx headerRef={headerRef} />
       <header ref={headerRef} className="lp-header sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--s-border)] bg-[color-mix(in_oklab,var(--s-bg)_75%,transparent)] px-4 py-3 backdrop-blur sm:px-6">
         <span className="s-logo rounded-lg"><img src={logo.url} alt="DepthLens logo" className="size-9 rounded-lg" /></span>
         <span className="text-lg font-bold tracking-wide">Depth<span className="s-gold">Lens</span></span>
@@ -63,10 +61,10 @@ function Landing() {
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6">
             <div className="text-center lg:text-left">
               <p className="s-rise lp-badge mx-auto lg:mx-0"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
-              <h1 className="mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl"><WordReveal text="See the order flow" delay={0.1} /> <WordReveal text="behind every candle" delay={0.4} className="lp-gold-text" /></h1>
+              <h1 className="s-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl">See the order flow <span className="lp-gold-text">behind every candle</span></h1>
               <p className="s-rise s-muted mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".75s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — free, in your browser.</p>
               <div className="s-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".9s" }}>
-                <button type="button" onClick={() => open(null)} className="lp-cta s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
+                <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
                 <a href="#tools" className="s-btn s-btn-secondary px-6 py-3 text-base">Explore the tools</a>
               </div>
             </div>
