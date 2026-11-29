@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { CountUp, LandingScrollFx, WordReveal } from "@/components/site/LandingFx";
+import { PriceTicker } from "@/components/site/PriceTicker";
 import { ToolSection, type ToolInfo } from "@/components/site/ToolSection";
 import { TerminalChooser } from "@/components/site/TerminalChooser";
 import logo from "@/assets/depthlens-logo.png.asset.json";
@@ -42,9 +44,11 @@ function Landing() {
   const [choose, setChoose] = useState(false);
   const [tool, setTool] = useState<string | null>(null);
   const open = (t: string | null) => { setTool(t); setChoose(true); };
+  const headerRef = useRef<HTMLElement>(null);
   return (
     <div className="dl-site flex min-h-dvh flex-col">
-      <header className="relative z-20 flex items-center gap-3 border-b border-[var(--s-border)] bg-[color-mix(in_oklab,var(--s-bg)_75%,transparent)] px-4 py-3 backdrop-blur sm:px-6">
+      <LandingScrollFx headerRef={headerRef} />
+      <header ref={headerRef} className="lp-header sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--s-border)] bg-[color-mix(in_oklab,var(--s-bg)_75%,transparent)] px-4 py-3 backdrop-blur sm:px-6">
         <span className="s-logo rounded-lg"><img src={logo.url} alt="DepthLens logo" className="size-9 rounded-lg" /></span>
         <span className="text-lg font-bold tracking-wide">Depth<span className="s-gold">Lens</span></span>
         <nav className="ml-auto flex items-center gap-2">
@@ -59,10 +63,10 @@ function Landing() {
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6">
             <div className="text-center lg:text-left">
               <p className="s-rise lp-badge mx-auto lg:mx-0"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
-              <h1 className="s-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl" style={{ animationDelay: ".1s" }}>See the order flow <span className="lp-gold-text">behind every candle</span></h1>
-              <p className="s-rise s-muted mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".25s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — free, in your browser.</p>
-              <div className="s-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".4s" }}>
-                <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
+              <h1 className="mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl"><WordReveal text="See the order flow" delay={0.1} /> <WordReveal text="behind every candle" delay={0.4} className="lp-gold-text" /></h1>
+              <p className="s-rise s-muted mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".75s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — free, in your browser.</p>
+              <div className="s-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".9s" }}>
+                <button type="button" onClick={() => open(null)} className="lp-cta s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
                 <a href="#tools" className="s-btn s-btn-secondary px-6 py-3 text-base">Explore the tools</a>
               </div>
             </div>
@@ -79,9 +83,10 @@ function Landing() {
               </a>); })}
           </nav>
           <dl className="s-rise relative mx-auto mt-6 grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--s-border)] bg-[var(--s-border)] sm:grid-cols-4" style={{ animationDelay: ".6s" }}>
-            {STATS.map(([v, l]) => <div key={l} className="bg-[color-mix(in_oklab,var(--s-surface)_92%,transparent)] flex flex-col-reverse px-4 py-4 text-center"><dt className="s-muted text-xs">{l}</dt><dd className="text-lg font-bold sm:text-xl">{v}</dd></div>)}
+            {STATS.map(([v, l]) => <div key={l} className="bg-[color-mix(in_oklab,var(--s-surface)_92%,transparent)] flex flex-col-reverse px-4 py-4 text-center"><dt className="s-muted text-xs">{l}</dt><dd className="text-lg font-bold sm:text-xl"><CountUp value={v} /></dd></div>)}
           </dl>
         </section>
+        <PriceTicker />
         <div id="tools" className="scroll-mt-4 border-t border-[var(--s-border)] md:py-6">
           {TOOL_SECTIONS.map((t, i) => <ToolSection key={t.tool} info={t} index={i} flip={i % 2 === 1} onOpen={open} />)}
         </div>

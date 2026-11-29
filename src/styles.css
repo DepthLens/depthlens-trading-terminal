@@ -248,7 +248,7 @@
   --s-bg: #080B11; --s-surface: #0F1520; --s-border: #1A2230;
   --s-gold: #F0B90B; --s-gold-hover: #FCD535; --s-text: #EAECEF; --s-muted: #848E9C;
   --s-up: #0ECB81; --s-down: #F6465D; --s-info: #3B82F6;
-  background: var(--s-bg); color: var(--s-text); position: relative; overflow-x: hidden;
+  background: var(--s-bg); color: var(--s-text); position: relative; overflow-x: clip;
 }
 .dl-site::before, .dl-site::after { content: ""; position: fixed; pointer-events: none; z-index: 0; width: 60vmax; height: 60vmax; border-radius: 9999px; filter: blur(90px); opacity: .06; }
 .dl-site::before { top: -25vmax; right: -20vmax; background: var(--s-gold); }
@@ -408,3 +408,33 @@
 .lp-plan:hover { border-color: color-mix(in oklab, var(--s-gold) 40%, var(--s-border)); }
 .lp-plan-hot { border-color: color-mix(in oklab, var(--s-gold) 70%, transparent); box-shadow: 0 18px 50px -20px color-mix(in oklab, var(--s-gold) 45%, transparent), inset 0 1px 0 color-mix(in oklab, var(--s-gold) 20%, transparent); }
 .lp-plan-tag { border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 600; color: var(--s-gold); border: 1px solid color-mix(in oklab, var(--s-gold) 40%, var(--s-border)); background: color-mix(in oklab, var(--s-gold) 10%, transparent); }
+
+/* Landing animation polish (landing page only) */
+html.lp-smooth { scroll-behavior: smooth; }
+.lp-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 60; pointer-events: none; }
+.lp-progress-bar { height: 100%; background: var(--s-gold, #f5c518); transform: scaleX(0); transform-origin: left; }
+.lp-header { transition: background-color .3s ease, backdrop-filter .3s ease, box-shadow .3s ease; }
+.lp-header[data-scrolled] { background: color-mix(in oklab, var(--s-bg) 92%, transparent); backdrop-filter: blur(14px); box-shadow: 0 6px 20px -12px rgb(0 0 0 / .6); }
+@keyframes lp-word { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
+.lp-word { display: inline-block; animation: lp-word .55s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes lp-cta-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes lp-pulse { 0%, 88%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--s-gold, #f5c518) 0%, transparent); } 94% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--s-gold, #f5c518) 22%, transparent); } }
+.lp-cta { position: relative; overflow: hidden; animation: lp-cta-in .5s 1s cubic-bezier(.2,.7,.2,1) both, lp-pulse 5s 2s ease-in-out infinite; }
+.lp-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%); transform: translateX(-120%); pointer-events: none; }
+.lp-cta:hover::after { transform: translateX(120%); transition: transform .7s ease; }
+.lp-from-l { transform: translateX(-28px); } .lp-from-r { transform: translateX(28px); }
+.lp-in .lp-from-l, .lp-in .lp-from-r { transition-delay: .15s; }
+.lp-in .lp-reveal + .lp-reveal { transition-delay: .3s; }
+.lp-bullet { opacity: 0; transform: translateY(8px); transition: opacity .45s ease, transform .45s ease; }
+.lp-in .lp-bullet { opacity: 1; transform: none; }
+.lp-tilt { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1), filter .3s ease; }
+@media (hover: hover) { .lp-in .lp-tilt:hover { transform: perspective(900px) rotateX(1.5deg) rotateY(-2deg) translateY(-3px); filter: drop-shadow(0 0 14px color-mix(in oklab, var(--s-gold, #f5c518) 25%, transparent)); } }
+.lp-link svg { transition: transform .2s ease; } .lp-link:hover svg { transform: translateX(4px); }
+@keyframes lp-flash-up { from { color: var(--s-up, #22c55e); } to { color: inherit; } }
+@keyframes lp-flash-down { from { color: var(--s-down, #ef4444); } to { color: inherit; } }
+.lp-flash-up { animation: lp-flash-up 1.2s ease; } .lp-flash-down { animation: lp-flash-down 1.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-word, .lp-cta { animation: none; } .lp-cta::after { display: none; }
+  .lp-from-l, .lp-from-r, .lp-bullet { transform: none; } .lp-bullet { opacity: 1; transition: none; }
+  .lp-flash-up, .lp-flash-down { animation: none; } .lp-in .lp-tilt:hover { transform: none; filter: none; }
+}

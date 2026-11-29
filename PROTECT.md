@@ -114,3 +114,4 @@ After every change, add any new feature to the list in section 1.
 - Private beta: access code checked only in the database (`redeem_beta_code`), saved as `profiles.beta_access`, asked once. Users can update only their display name; roles live in `user_roles`; /admin lists users and toggles beta access via admin-only functions.
 - Smoke: logged-out /terminal redirects to login; wrong password shows "Wrong email or password."
 - Memberships/Admin: /admin (server-checked is_admin, owner email only), plans Free/Weekly/15 Days/Monthly, paid tools locked with Upgrade for Free/expired, real plan label in Tools, plan line in profile menu/modal, 3-day ending notice.
+- First page: word-by-word headline, pulsing Open Terminal with hover sweep, live BTC/ETH/XAU price strip with up/down flashes, staggered tool reveals with side slide and tilt, counting stats, top progress line, sticky darkening header; all off for reduced motion.

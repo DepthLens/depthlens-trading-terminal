@@ -19,12 +19,12 @@ export function ToolSection({ info, index, flip, onOpen }: { info: ToolInfo; ind
         </div>
         <h2 className="mt-3 text-2xl font-bold sm:text-3xl">{info.title}</h2>
       </div>
-      <div className={`min-w-0 md:row-span-2 md:row-start-1 md:self-center ${clipCol} ${flip ? 'md:justify-self-end' : ''} w-full`}>
+      <div className={`lp-reveal ${flip ? 'lp-from-r' : 'lp-from-l'} lp-tilt min-w-0 md:row-span-2 md:row-start-1 md:self-center ${clipCol} ${flip ? 'md:justify-self-end' : ''} w-full`}>
         <MiniClip kind={info.kind} label={info.name} />
       </div>
       <div className={`lp-reveal min-w-0 md:row-start-2 md:self-start ${textCol}`}>
         <p className="s-muted">{info.text}</p>
-        <ul className="mt-4 space-y-2 text-sm">{info.bullets.map(b => <li key={b} className="flex gap-2"><span className="s-gold">•</span>{b}</li>)}</ul>
+        <ul className="mt-4 space-y-2 text-sm">{info.bullets.map((b, bi) => <li key={b} className="lp-bullet flex gap-2" style={{ transitionDelay: `${0.45 + bi * 0.08}s` }}><span className="s-gold">•</span>{b}</li>)}</ul>
         <button type="button" onClick={() => onOpen(info.tool)} className="lp-link mt-5">Open {info.name} <ArrowRight className="size-4" /></button>
       </div>
     </section>);
