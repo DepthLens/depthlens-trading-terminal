@@ -19,7 +19,7 @@ export function PricingSection() {
         {PLANS.map((p, i) => {
           const hot = p.id === '15d';
           return (
-            <article key={p.id} className={`lp-reveal lp-plan ${hot ? 'lp-plan-hot' : ''}`} style={{ transitionDelay: `${0.12 * (i + 1)}s` }}>
+            <article key={p.id} className={`lp-reveal lp-plan ${hot ? 'lp-plan-hot' : ''}`} style={{ transitionDelay: `${0.06 * (i + 1)}s` }}>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-lg font-bold">{p.name}</h3>
                 {p.tag && <span className="lp-plan-tag">{p.tag}</span>}
