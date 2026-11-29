@@ -189,7 +189,9 @@ function offscreen(w: number, h: number) {
   const cv = off?.cv ?? document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d')!; off = { cv, cx, img: cx.createImageData(w, h) }; return off;
 }
 /** Per-second-equivalent notional of a heatmap column's trades (a column holds 7.5 s of the bar). */
-export const heatBubble = (s: Pick<Sub, 'buy' | 'sell'>) => bubbleRadius((s.buy + s.sell) / 3, 4e4);
+/** Landing preview only: the terminal's bubble size × HEAT_PREVIEW_SCALE so bubbles read clearly in the small card (terminal sizes unchanged). */
+export const HEAT_PREVIEW_SCALE = 1.75;
+export const heatBubble = (s: Pick<Sub, 'buy' | 'sell'>) => bubbleRadius((s.buy + s.sell) / 3, 4e4) * HEAT_PREVIEW_SCALE;
 export const heatBubbleRadii = () => heatSubs().map(heatBubble).filter(r => r > 0);
 function splitBubble(c: C, x: number, y: number, r: number, share: number, p: Pal) {
   c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip(); c.globalAlpha = .92;

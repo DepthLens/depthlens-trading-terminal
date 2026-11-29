@@ -322,6 +322,12 @@
 .lp-seq { opacity: 0; transform: translateY(8px); transition: opacity .5s cubic-bezier(.16,1,.3,1), transform .5s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
 .lp-enter3d { opacity: 0; transform: perspective(1100px) rotateX(8deg) translateY(18px) scale(.98); transform-origin: 50% 100%; transition: opacity .6s ease-out, transform .6s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
 .lp-in .lp-seq, .lp-in .lp-enter3d { opacity: 1; transform: none; }
+/* Tool preview spin-in: each card spins in once around the vertical axis from its own side and ends flat. */
+.lp-spin { opacity: 0; transform-origin: 50% 50%; transition: opacity .55s ease-out, transform .85s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
+.lp-spin-left { transform: perspective(1000px) translateX(-60px) rotateY(72deg) scale(.96); }
+.lp-spin-right { transform: perspective(1000px) translateX(60px) rotateY(-72deg) scale(.96); }
+.lp-in .lp-spin { opacity: 1; transform: perspective(1000px) translateX(0) rotateY(0deg) scale(1); }
+@media (prefers-reduced-motion: reduce) { .lp-spin, .lp-in .lp-spin { opacity: 1; transform: none; transition: none; } }
 @media (prefers-reduced-motion: reduce) { .lp-seq, .lp-enter3d { opacity: 1; transform: none; transition: none; } .lp-frame { transform: none !important; } }
 .lp-play { position: absolute; inset: 0; margin: auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--s-gold); color: #080B11; }
 .lp-reveal { opacity: 0; transform: translateY(10px); transition: opacity .45s cubic-bezier(.16,1,.3,1), transform .45s cubic-bezier(.16,1,.3,1); }

@@ -6,7 +6,7 @@ import type { ClipKind } from '@/lib/landing-clips';
 export type ToolInfo = { kind: ClipKind; tool: string; name: string; title: string; text: string; bullets: string[] };
 const seq = (step: number) => ({ '--d': `${step * 100}ms` }) as CSSProperties;
 /** Mobile order: label+title → preview → text → bullets → link. Desktop: preview and text side by side, alternating.
- *  On first view the parts appear one by one: label → title → text → preview (3D settle) → bullets → link. */
+ *  On first view the parts appear one by one: label → title → text → preview (3D spin-in from its own side) → bullets → link. */
 export function ToolSection({ info, index, flip, onOpen }: { info: ToolInfo; index: number; flip: boolean; onOpen: (tool: string) => void }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { const el = ref.current; if (!el) return; const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { el.classList.add('lp-in'); io.disconnect(); } }, { threshold: .15 }); io.observe(el); return () => io.disconnect(); }, []);
@@ -21,7 +21,7 @@ export function ToolSection({ info, index, flip, onOpen }: { info: ToolInfo; ind
         </div>
         <h2 className="lp-seq mt-3 text-2xl font-bold sm:text-3xl" style={seq(1)}>{info.title}</h2>
       </div>
-      <div className={`lp-enter3d min-w-0 md:row-span-2 md:row-start-1 md:self-center ${clipCol} ${flip ? 'md:justify-self-end' : ''} w-full`} style={seq(3)}>
+      <div className={`lp-spin ${flip ? 'lp-spin-right' : 'lp-spin-left'} min-w-0 md:row-span-2 md:row-start-1 md:self-center ${clipCol} ${flip ? 'md:justify-self-end' : ''} w-full`} style={seq(3)}>
         <MiniClip kind={info.kind} label={info.name} />
       </div>
       <div className={`min-w-0 md:row-start-2 md:self-start ${textCol}`}>
