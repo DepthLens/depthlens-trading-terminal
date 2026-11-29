@@ -17,3 +17,18 @@ import { bubbleR } from '@/lib/landing-clips';
 describe('landing preview bubbles', () => {
   it('typical trades stay small, only the largest reach the max', () => { expect(bubbleR(0.2)).toBeLessThan(2); expect(bubbleR(1)).toBe(6); });
 });
+import { footprintCandle, heatBubbleRadii, whaleEvents } from '@/lib/landing-clips';
+describe('landing previews use the terminal rules', () => {
+  it('footprint preview candles are full clusters whose bid + ask equals the candle volume', () => {
+    for (const k of [0, 9, 23, 41]) { const fp = footprintCandle(k, 50), bar = barAt(k);
+      expect(fp.rows.length).toBeGreaterThanOrEqual(3); expect(fp.poc).not.toBeNull(); expect(fp.bid + fp.ask).toBeCloseTo(bar.volume, 6); expect(fp.ask).toBeCloseTo(bar.takerBuy, 6); }
+  });
+  it('heatmap bubbles stay mostly small; only a few reach a large size', () => {
+    const r = heatBubbleRadii(); expect(r.length).toBeGreaterThan(50);
+    expect(r.filter(x => x <= 4).length / r.length).toBeGreaterThan(.8); expect(Math.max(...r)).toBeLessThanOrEqual(18);
+  });
+  it('whale preview only marks the large trades, not every bar', () => {
+    const bars = Array.from({ length: 30 }, (_, i) => barAt(i)); const ev = whaleEvents(bars, 29, 1);
+    expect(ev.length).toBeGreaterThan(3); expect(ev.length).toBeLessThan(60); expect(ev.every(e => e.notional >= 60000)).toBe(true);
+  });
+});
