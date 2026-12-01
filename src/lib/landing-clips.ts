@@ -190,8 +190,9 @@ function offscreen(w: number, h: number) {
 }
 /** Per-second-equivalent notional of a heatmap column's trades (a column holds 7.5 s of the bar). */
 /** Landing preview only: the terminal's bubble size × HEAT_PREVIEW_SCALE so bubbles read clearly in the small card (terminal sizes unchanged). */
-export const HEAT_PREVIEW_SCALE = 1.75;
-export const heatBubble = (s: Pick<Sub, 'buy' | 'sell'>) => bubbleRadius((s.buy + s.sell) / 3, 4e4) * HEAT_PREVIEW_SCALE;
+export const HEAT_PREVIEW_SCALE = 2.2;
+// Keeps the original 2px floor (before × scale) so small/large contrast survives in the card.
+export const heatBubble = (s: Pick<Sub, 'buy' | 'sell'>) => { const n = (s.buy + s.sell) / 3; return bubbleRadius(n, 4e4) > 0 ? Math.min(21, Math.max(2, Math.sqrt(n / 2e4))) * HEAT_PREVIEW_SCALE : 0; };
 export const heatBubbleRadii = () => heatSubs().map(heatBubble).filter(r => r > 0);
 function splitBubble(c: C, x: number, y: number, r: number, share: number, p: Pal) {
   c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip(); c.globalAlpha = .92;

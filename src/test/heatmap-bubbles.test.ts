@@ -5,15 +5,15 @@ import { restoreHeatmapUnit } from '@/lib/terminal-state';
 
 describe('heatmap trade bubble rules', () => {
   it('uses square-root volume scaling, small retail dots and capped block sizes', () => {
-    expect(bubbleRadius(5000, 0)).toBe(2);
-    expect(bubbleRadius(80000, 0)).toBe(2);
+    expect(bubbleRadius(5000, 0)).toBe(3);
+    expect(bubbleRadius(80000, 0)).toBe(3);
     expect(bubbleRadius(320000, 0)).toBe(4);
     expect(bubbleRadius(1280000, 0)).toBe(8);
-    expect(bubbleRadius(100000000, 0)).toBe(18);
+    expect(bubbleRadius(100000000, 0)).toBe(21);
   });
   it('preserves the minimum bubble filter', () => {
     expect(bubbleRadius(9999, 10000)).toBe(0);
-    expect(bubbleRadius(10000, 10000)).toBe(2);
+    expect(bubbleRadius(10000, 10000)).toBe(3);
   });
   it('combines coinciding sides into one dominant-side dot', () => {
     expect(dominantBubble({ buy: 200, sell: 300 })).toEqual({ buy: false, notional: 500 });

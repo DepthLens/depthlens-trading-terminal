@@ -580,8 +580,10 @@ export function Heatmap({ symbol, spec, bridge, historySource, mobile = false, f
         ctx.save(); ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
         const used: number[] = [];
         for (const l of [...wallLabels].sort((a, b) => b.peak - a.peak)) {
-          const ly = Math.min(H - 4, Math.max(10, l.y - 3));
-          if (used.some(u => Math.abs(u - ly) < 12)) continue;
+          // Stack nearby labels with 14px clearance instead of hiding them; skip only when no free slot fits.
+          let ly = Math.min(H - 4, Math.max(10, l.y - 3));
+          for (let k = 0; k < 8 && used.some(u => Math.abs(u - ly) < 14); k++) { const hit = used.find(u => Math.abs(u - ly) < 14)!; ly = l.y >= hit ? hit + 14 : hit - 14; }
+          if (ly < 10 || ly > H - 4 || used.some(u => Math.abs(u - ly) < 14)) continue;
           used.push(ly);
           const tw = ctx.measureText(l.text).width;
           ctx.globalAlpha = .88; ctx.fillStyle = cBg; ctx.fillRect(W - tw - 9, ly - 10, tw + 8, 14);
