@@ -480,3 +480,31 @@ html.lp-smooth { scroll-behavior: smooth; }
 .lp-hero .lp-demo { color: var(--s-hero-sub); border-color: var(--s-hero-line); }
 .lp-dots { gap: 5px; margin-right: 4px; }
 .lp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-hero-line); }
+
+/* ===== Landing hero layout v2: copy / product view / actions / spec points (mobile stacks in that order) ===== */
+.lp-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "view" "actions" "points"; row-gap: 32px; }
+.lp-area-copy { grid-area: copy; } .lp-area-view { grid-area: view; } .lp-area-actions { grid-area: actions; } .lp-area-points { grid-area: points; }
+@media (min-width: 1024px) {
+  .lp-hero-layout { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.3fr); grid-template-rows: auto auto 1fr; grid-template-areas: "copy view" "actions view" "points view"; column-gap: 56px; row-gap: 0; align-items: start; }
+  .lp-area-copy { align-self: end; } .lp-area-actions { margin-top: 36px; } .lp-area-points { margin-top: 44px; }
+}
+.lp-hero-copy h1 { letter-spacing: -0.035em; }
+.lp-hero .lp-badge { letter-spacing: .12em; font-weight: 500; padding: 5px 11px; border-radius: 6px; }
+.lp-hero-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--s-hero-sub); }
+.lp-hero-status .lp-live { animation: none; }
+.lp-hero-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--s-hero-line); }
+.lp-hero-points > div { padding: 14px 12px 0 0; }
+.lp-hero-points > div + div { padding-left: 14px; border-left: 1px solid var(--s-hero-line); }
+.lp-hero-points dt { font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in oklab, var(--s-hero-sub) 70%, transparent); }
+.lp-hero-points dd { margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--s-hero-white); }
+.lp-console-tools { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--s-hero-line); font-size: 10.5px; color: var(--s-hero-sub); white-space: nowrap; overflow: hidden; }
+.lp-seg { display: inline-flex; gap: 2px; }
+.lp-seg b, .lp-seg i { font-style: normal; font-weight: 500; padding: 2px 7px; border-radius: 4px; }
+.lp-seg b { color: var(--s-hero-white); background: var(--s-hero-raised); }
+.lp-vsep { width: 1px; height: 14px; background: var(--s-hero-line); }
+.lp-rail { flex-direction: column; align-items: center; gap: 12px; width: 34px; padding-top: 12px; border-right: 1px solid var(--s-hero-line); color: color-mix(in oklab, var(--s-hero-sub) 75%, transparent); }
+.lp-rail svg { width: 14px; height: 14px; stroke-width: 1.6; }
+.lp-rail .lp-rail-on { color: var(--s-gold); }
+.lp-console-foot { display: flex; align-items: center; gap: 12px; padding: 5px 10px; border-top: 1px solid var(--s-hero-line); background: var(--s-hero-raised); font-size: 10px; color: var(--s-hero-sub); white-space: nowrap; }
+.lp-dot-ok { width: 6px; height: 6px; border-radius: 50%; background: var(--s-up); }
+@media (max-width: 480px) { .lp-hero-points dd { font-size: 12px; } .lp-hero-points > div + div { padding-left: 10px; } }

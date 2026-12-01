@@ -37,6 +37,8 @@ const TOOL_SECTIONS: ToolInfo[] = [
 
 const TOOL_TAGS: Record<string, string> = { heatmap: "Resting liquidity", footprint: "Bid × ask per level", dom: "Depth ladder", cvd: "Cumulative delta", profile: "POC · VAH · VAL", whales: "Large prints", liquidations: "Forced exits", pressure: "Control & attack", radar: "Setup scanner" };
 
+const HERO_POINTS: [string, string][] = [["Feeds", "Binance · Bybit"], ["Data", "Live trades & order book"], ["Setup", "Runs in your browser"]];
+
 const STATS: [string, string][] = [["9", "Order flow tools"], ["2", "Exchange feeds: Binance + Bybit"], ["Rolling", "Recorded BTCUSDT depth history"], ["0", "Installs — runs in your browser"]];
 
 function Landing() {
@@ -55,22 +57,28 @@ function Landing() {
         </nav>
       </header>
       <main className="relative z-10 flex flex-1 flex-col">
-        <section className="lp-hero relative overflow-hidden px-5 pb-10 pt-10 sm:px-6 md:pb-16 md:pt-16">
+        <section className="lp-hero relative overflow-hidden px-5 pb-12 pt-12 sm:px-6 md:pb-20 md:pt-20 lg:pt-24">
           <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
           <div aria-hidden className="lp-hero-edge pointer-events-none absolute inset-0" />
-          <div className="relative mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6">
-            <div className="lp-hero-copy text-center lg:text-left">
-              <p className="lp-rise lp-badge mx-auto lg:mx-0"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
-              <h1 className="lp-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl">See the order flow <span className="lp-hero-accent">behind every candle</span></h1>
-              <p className="lp-rise lp-hero-sub mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
-              <div className="lp-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".15s" }}>
+          <div className="lp-hero-layout relative mx-auto w-full max-w-6xl">
+            <div className="lp-hero-copy lp-area-copy">
+              <p className="lp-rise lp-badge"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
+              <h1 className="lp-rise mt-6 text-[36px] font-semibold leading-[1.04] sm:text-[56px] lg:text-[60px]">See the order flow <span className="lp-hero-accent">behind every candle</span></h1>
+              <p className="lp-rise lp-hero-sub mt-5 max-w-[34rem] text-[15px] leading-relaxed sm:text-[17px]" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
+            </div>
+            <div className="lp-rise lp-area-view relative" style={{ animationDelay: ".05s" }}>
+              <Hero3DVisual className="h-[340px] w-full sm:h-[420px] lg:h-[500px]" />
+            </div>
+            <div className="lp-rise lp-area-actions" style={{ animationDelay: ".15s" }}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
                 <a href="#tools" className="s-btn lp-btn-quiet px-6 py-3 text-base">Explore the tools</a>
               </div>
+              <p className="lp-hero-status mt-4"><span className="lp-live" aria-hidden />Live data from Binance USDT-M futures</p>
             </div>
-            <div className="lp-rise relative" style={{ animationDelay: ".05s" }}>
-                            <Hero3DVisual className="h-[300px] w-full sm:h-[380px] lg:h-[440px]" />
-            </div>
+            <dl className="lp-rise lp-area-points lp-hero-points" style={{ animationDelay: ".2s" }}>
+              {HERO_POINTS.map(([k, v]) => <div key={k} className="min-w-0"><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
           </div>
           <nav aria-label="Tools" className="lp-rise lp-tnav relative mx-auto mt-10 max-w-6xl md:mt-14" style={{ animationDelay: ".2s" }}>
             {TOOL_SECTIONS.map((t, i) => { const Icon = TOOL_ICONS[t.kind]; return (

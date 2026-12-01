@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Crosshair, Minus, Ruler, Slash, Type } from 'lucide-react';
 
 /** Landing hero: an institutional live candle terminal console. Flat, crisp candles (1px wicks, solid bodies) with a
  *  forming candle, live price line + axis tag with countdown, depth-of-market profile anchored to the price axis,
@@ -233,8 +234,24 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
           <span className="ml-auto hidden items-center gap-3 sm:flex"><span>Binance</span><span>Latency <span ref={latEl} className="font-mono tabular-nums text-[var(--s-text)]">12 ms</span></span></span>
           <span className="lp-demo">Demo data</span>
         </div>
-        <div ref={wrap} className="relative min-h-0 flex-1" aria-hidden>
-          <canvas ref={cv} className="absolute inset-0 size-full" />
+        <div className="lp-console-tools" aria-hidden>
+          <span className="lp-seg"><b>1m</b><i>5m</i><i>15m</i><i>1h</i><i className="hidden sm:inline">4h</i></span>
+          <span className="lp-vsep" />
+          <span className="lp-seg"><b>Candles</b><b>Depth</b><b>Delta</b><b className="hidden sm:inline">CVD</b></span>
+          <span className="ml-auto hidden md:inline">Order flow</span>
+        </div>
+        <div className="flex min-h-0 flex-1">
+          <div className="lp-rail hidden sm:flex" aria-hidden>
+            <Crosshair className="lp-rail-on" /><Slash /><Minus /><Ruler /><Type />
+          </div>
+          <div ref={wrap} className="relative min-h-0 flex-1" aria-hidden>
+            <canvas ref={cv} className="absolute inset-0 size-full" />
+          </div>
+        </div>
+        <div className="lp-console-foot" aria-hidden>
+          <span className="inline-flex items-center gap-1.5"><span className="lp-dot-ok" />Connected</span>
+          <span className="hidden sm:inline">Binance · aggTrade</span>
+          <span className="ml-auto">UTC</span>
         </div>
       </div>
     </div>
