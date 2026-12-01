@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           email: string
         }
+        ComputedFields: never
         Insert: {
           email: string
         }
@@ -38,6 +39,7 @@ export type Database = {
           target_email: string | null
           target_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_email: string
@@ -68,6 +70,7 @@ export type Database = {
           code: string
           created_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -87,6 +90,7 @@ export type Database = {
           pair: string | null
           purpose: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           id?: number
@@ -111,6 +115,7 @@ export type Database = {
           tf: string
           time: number
         }
+        ComputedFields: never
         Insert: {
           close: number
           high: number
@@ -138,6 +143,7 @@ export type Database = {
           last_fetch: string
           pair: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           history_loaded?: boolean
@@ -157,6 +163,7 @@ export type Database = {
           id: number
           last_run: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           last_run?: string
@@ -178,6 +185,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activated_by?: string | null
           ends_at?: string | null
@@ -215,6 +223,7 @@ export type Database = {
           source: string
           ts: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           request_id: number
@@ -240,6 +249,7 @@ export type Database = {
           retention_warning: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           binance_blocked_until?: string | null
           id?: number
@@ -273,13 +283,14 @@ export type Database = {
           id: number
           low: number | null
           mid: number
-          price_points: Json
+          price_points: NonNullable<Json>
           source: string
           step: number
           symbol: string
-          trade_levels: Json
+          trade_levels: NonNullable<Json>
           ts: string
         }
+        ComputedFields: never
         Insert: {
           asks: number[]
           base: number
@@ -290,11 +301,11 @@ export type Database = {
           id?: never
           low?: number | null
           mid: number
-          price_points?: Json
+          price_points?: NonNullable<Json>
           source: string
           step: number
           symbol?: string
-          trade_levels?: Json
+          trade_levels?: NonNullable<Json>
           ts: string
         }
         Update: {
@@ -307,11 +318,11 @@ export type Database = {
           id?: never
           low?: number | null
           mid?: number
-          price_points?: Json
+          price_points?: NonNullable<Json>
           source?: string
           step?: number
           symbol?: string
-          trade_levels?: Json
+          trade_levels?: NonNullable<Json>
           ts?: string
         }
         Relationships: []
@@ -324,6 +335,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           beta_access?: boolean
           created_at?: string
@@ -346,6 +358,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -364,7 +377,7 @@ export type Database = {
     }
     Functions: {
       admin_list_members: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           display_name: string
@@ -391,7 +404,7 @@ export type Database = {
         }
         Returns: undefined
       }
-      expire_memberships: { Args: never; Returns: number }
+      expire_memberships: { Args: Record<PropertyKey, never>; Returns: number }
       fx_take_call: {
         Args: {
           _day_cap?: number
@@ -408,7 +421,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ob_cvd: { Args: { p_from: string; p_to: string }; Returns: Json }
       ob_fire: { Args: { p_source: string; p_ts: string }; Returns: undefined }
       ob_footprint: {
@@ -432,15 +445,18 @@ export type Database = {
           ts: string
         }[]
       }
-      ob_recorder_cleanup: { Args: never; Returns: undefined }
+      ob_recorder_cleanup: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       ob_recorder_cleanup_budget: {
         Args: { p_budget: number }
         Returns: undefined
       }
-      ob_recorder_status: { Args: never; Returns: Json }
-      ob_recorder_tick: { Args: never; Returns: undefined }
-      ob_retention_stats: { Args: never; Returns: Json }
-      ob_snapshots_bytes: { Args: never; Returns: number }
+      ob_recorder_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      ob_recorder_tick: { Args: Record<PropertyKey, never>; Returns: undefined }
+      ob_retention_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      ob_snapshots_bytes: { Args: Record<PropertyKey, never>; Returns: number }
       ob_store: {
         Args: { p_asks: Json; p_bids: Json; p_source: string; p_ts: string }
         Returns: undefined
