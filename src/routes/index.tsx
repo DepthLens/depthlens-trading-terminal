@@ -25,8 +25,8 @@ export const Route = createFileRoute("/")({
 
 const TOOL_SECTIONS: ToolInfo[] = [
   { kind: "heatmap", tool: "Heatmap", name: "Heatmap", title: "See where liquidity is resting", text: "Order book depth painted over time, so walls and pulled orders stand out.", bullets: ["Live order book from Binance or Bybit", "Days of recorded BTCUSDT depth (Binance), kept on a rolling basis", "60-minute saved buffer for every other pair", "Price line and trade bubbles over the depth"] },
-  { kind: "footprint", tool: "Footprint", name: "Footprint", title: "Look inside every candle", text: "Buy and sell volume at each price level, built from real trades.", bullets: ["Bid × Ask, Delta or Volume modes", "Imbalances shown in bold", "Point of control outlined", "24 hours saved in your browser, with backfill"] },
   { kind: "dom", tool: "DOM", name: "DOM", title: "Read the ladder", text: "A live depth-of-market ladder with sizes at every price.", bullets: ["Bid and ask depth bars", "Large walls highlighted", "Auto price grouping", "Spread and last trade in the middle"] },
+  { kind: "footprint", tool: "Footprint", name: "Footprint", title: "Look inside every candle", text: "Buy and sell volume at each price level, built from real trades.", bullets: ["Bid × Ask, Delta or Volume modes", "Imbalances shown in bold", "Point of control outlined", "24 hours saved in your browser, with backfill"] },
   { kind: "cvd", tool: "CVD", name: "CVD", title: "Who is really pushing price", text: "Cumulative volume delta under your chart, synced with every candle.", bullets: ["Exact taker buy/sell delta", "Line, candles or delta histogram", "Daily, weekly or visible-range reset", "Shared crosshair and time axis"] },
   { kind: "profile", tool: "Volume Profile", name: "Volume Profile", title: "Where volume actually traded", text: "A price histogram for the visible range with key levels marked.", bullets: ["Point of control line", "Value area high and low", "Tick-aligned rows", "Updates with live trades"] },
   { kind: "whales", tool: "Whale Trades", name: "Whale Trades", title: "Spot the big players", text: "Large trades circled on the chart, sized by their USDT value.", bullets: ["Auto or custom USDT threshold", "Bursts merged into one circle", "Live whale feed", "24 hours of saved history"] },
@@ -36,6 +36,13 @@ const TOOL_SECTIONS: ToolInfo[] = [
 ];
 
 const TOOL_TAGS: Record<string, string> = { heatmap: "Resting liquidity", footprint: "Bid × ask per level", dom: "Depth ladder", cvd: "Cumulative delta", profile: "POC · VAH · VAL", whales: "Large prints", liquidations: "Forced exits", pressure: "Control & attack", radar: "Setup scanner" };
+
+const SUITES: { id: string; code: string; name: string; text: string; kinds: string[] }[] = [
+  { id: "liquidity", code: "A", name: "Resting liquidity", text: "Where orders wait in the book, and how they move as price approaches.", kinds: ["heatmap", "dom"] },
+  { id: "aggression", code: "B", name: "Intra-bar aggression", text: "Who traded at each price inside the candle, and where volume settled.", kinds: ["footprint", "cvd", "profile"] },
+  { id: "flow", code: "C", name: "Large & forced flow", text: "Big prints and liquidations marked where they happened.", kinds: ["whales", "liquidations"] },
+  { id: "tactics", code: "D", name: "Pressure & setups", text: "Plain-language reads of control, attack and recurring setups.", kinds: ["pressure", "radar"] },
+];
 
 const HERO_POINTS: [string, string][] = [["Feeds", "Binance · Bybit"], ["Data", "Live trades & order book"], ["Setup", "Runs in your browser"]];
 
@@ -51,6 +58,9 @@ function Landing() {
       <header ref={headerRef} className="lp-header sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--s-border)] bg-[color-mix(in_oklab,var(--s-bg)_75%,transparent)] px-4 py-3 backdrop-blur sm:px-6">
         <span className="s-logo rounded-lg"><img src={logo.url} alt="DepthLens logo" className="size-9 rounded-lg" /></span>
         <span className="text-lg font-bold tracking-wide">Depth<span className="s-gold">Lens</span></span>
+        <nav aria-label="Sections" className="lp-topnav ml-8 hidden items-center gap-6 md:flex">
+          <a href="#tools">Tools</a><a href="#specs">Specs</a><a href="#pricing">Pricing</a><a href="#terminals">Terminals</a><a href="mailto:depthlens.coy@gmail.com">Support</a>
+        </nav>
         <nav className="ml-auto flex items-center gap-2">
           <Link to="/login" className="s-btn s-btn-secondary px-3 py-2 sm:px-4">Login</Link>
           <Link to="/register" className="s-btn s-btn-primary px-3 py-2 sm:px-4">Register</Link>
@@ -62,7 +72,7 @@ function Landing() {
           <div aria-hidden className="lp-hero-edge pointer-events-none absolute inset-0" />
           <div className="lp-hero-layout relative mx-auto w-full max-w-6xl">
             <div className="lp-hero-copy lp-area-copy">
-              <p className="lp-rise lp-badge"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
+              <p className="lp-rise lp-telemetry"><span className="lp-live" aria-hidden /><span>BTCUSDT</span><i>Perpetual</i><i>Binance USDT-M</i><i className="hidden sm:inline">Bybit</i></p>
               <h1 className="lp-rise mt-6 text-[36px] font-semibold leading-[1.04] sm:text-[56px] lg:text-[60px]">See the order flow <span className="lp-hero-accent">behind every candle</span></h1>
               <p className="lp-rise lp-hero-sub mt-5 max-w-[34rem] text-[15px] leading-relaxed sm:text-[17px]" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
             </div>
@@ -80,27 +90,49 @@ function Landing() {
               {HERO_POINTS.map(([k, v]) => <div key={k} className="min-w-0"><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
           </div>
-          <nav aria-label="Tools" className="lp-rise lp-tnav relative mx-auto mt-10 max-w-6xl md:mt-14" style={{ animationDelay: ".2s" }}>
-            {TOOL_SECTIONS.map((t, i) => { const Icon = TOOL_ICONS[t.kind]; return (
-              <a key={t.tool} href={`#tool-${t.kind}`} className="lp-tcard" title={t.title}>
-                <span className="lp-tcard-num">{String(i + 1).padStart(2, "0")}</span>
-                <span className="lp-tcard-ico">{Icon && <Icon className="size-[22px]" />}</span>
-                <span className="min-w-0"><span className="lp-tcard-name block">{t.name}</span><span className="lp-tcard-sub block">{TOOL_TAGS[t.kind]}</span></span>
-              </a>); })}
+          <nav aria-label="Tools" className="lp-rise lp-suites relative mx-auto mt-10 max-w-6xl md:mt-14" style={{ animationDelay: ".2s" }}>
+            {SUITES.map(g => (
+              <div key={g.id} className="lp-suite-col">
+                <p className="lp-suite-head"><span>{g.code}</span>{g.name}</p>
+                {g.kinds.map(k => { const t = TOOL_SECTIONS.find(x => x.kind === k)!; const i = TOOL_SECTIONS.indexOf(t); const Icon = TOOL_ICONS[t.kind]; return (
+                  <a key={k} href={`#tool-${k}`} className="lp-srow" title={t.title}>
+                    <span className="lp-srow-ico">{Icon && <Icon className="size-4" />}</span>
+                    <span className="min-w-0 flex-1"><span className="lp-tcard-name block truncate">{t.name}</span><span className="lp-tcard-sub block truncate">{TOOL_TAGS[t.kind]}</span></span>
+                    <span className="lp-tcard-num-i">{String(i + 1).padStart(2, "0")}</span>
+                  </a>); })}
+              </div>))}
           </nav>
-          <dl className="lp-rise relative mx-auto mt-6 grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--s-border)] bg-[var(--s-border)] sm:grid-cols-4" style={{ animationDelay: ".25s" }}>
-            {STATS.map(([v, l]) => <div key={l} className="bg-[color-mix(in_oklab,var(--s-surface)_92%,transparent)] flex flex-col-reverse px-4 py-4 text-center"><dt className="s-muted text-xs">{l}</dt><dd className="text-lg font-bold sm:text-xl">{v}</dd></div>)}
+          <dl id="specs" className="lp-rise lp-specs relative mx-auto mt-6 grid max-w-6xl scroll-mt-20 grid-cols-2 sm:grid-cols-4" style={{ animationDelay: ".25s" }}>
+            {STATS.map(([v, l]) => <div key={l} className="flex min-w-0 flex-col-reverse px-4 py-4"><dt>{l}</dt><dd>{v}</dd></div>)}
           </dl>
         </section>
         <PriceTicker />
         <div id="tools" className="scroll-mt-4 border-t border-[var(--s-border)] md:py-6">
-          {TOOL_SECTIONS.map((t, i) => <ToolSection key={t.tool} info={t} index={i} flip={i % 2 === 1} onOpen={open} />)}
+          {(() => { let n = 0; return SUITES.map(g => (
+            <div key={g.id} id={`suite-${g.id}`} className="lp-suite">
+              <header className="lp-suite-title mx-auto w-full max-w-6xl px-5 pt-12 sm:px-6 md:pt-16">
+                <p className="lp-suite-code">Suite {g.code}</p>
+                <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-14"><h2 className="text-xl font-semibold sm:text-2xl">{g.name}</h2><p className="s-muted text-sm md:pt-1">{g.text}</p></div>
+              </header>
+              {g.kinds.map(k => { const t = TOOL_SECTIONS.find(x => x.kind === k)!; const i = TOOL_SECTIONS.indexOf(t); const flip = n++ % 2 === 1; return <ToolSection key={t.tool} info={t} index={i} flip={flip} onOpen={open} />; })}
+            </div>)); })()}
         </div>
         <PricingSection />
-        <section className="border-t border-[var(--s-border)] px-5 py-14 text-center sm:px-6 md:py-20">
-          <h2 className="text-2xl font-bold sm:text-3xl">Every tool, one terminal</h2>
-          <p className="s-muted mx-auto mt-3 max-w-lg">Open DepthLens and switch any tool on from the Order flow menu.</p>
-          <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary mt-7 px-7 py-3 text-base">Open Terminal</button>
+        <section id="terminals" className="scroll-mt-16 border-t border-[var(--s-border)] px-5 py-14 sm:px-6 md:py-20">
+          <div className="mx-auto max-w-6xl">
+            <p className="lp-suite-code">Terminals</p>
+            <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">Every tool, one terminal</h2>
+            <p className="s-muted mt-3 max-w-lg">Open DepthLens and switch any tool on from the Order flow menu.</p>
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
+              {([["Crypto Futures", "Binance USDT-M · Bybit", "Live order book, trades and every order flow tool."], ["Forex", "Spot pairs · XAUUSDT", "Candle charts with delayed spot data and drawing tools."]] as const).map(([t, m, d]) => (
+                <button key={t} type="button" onClick={() => open(null)} className="lp-launch text-left">
+                  <span className="lp-suite-code">{m}</span>
+                  <span className="mt-2 block text-lg font-semibold">{t}</span>
+                  <span className="s-muted mt-1 block text-sm">{d}</span>
+                  <span className="lp-launch-go mt-5 inline-block">Open Terminal →</span>
+                </button>))}
+            </div>
+          </div>
         </section>
       </main>
       <TerminalChooser open={choose} tool={tool} onClose={() => setChoose(false)} />
