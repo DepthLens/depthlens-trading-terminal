@@ -45,7 +45,7 @@ function Landing() {
   const open = (t: string | null) => { setTool(t); setChoose(true); };
   const headerRef = useRef<HTMLElement>(null);
   return (
-    <div className="dl-site flex min-h-dvh flex-col">
+    <div className="dl-site lp-site flex min-h-dvh flex-col">
       <header ref={headerRef} className="lp-header sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--s-border)] bg-[color-mix(in_oklab,var(--s-bg)_75%,transparent)] px-4 py-3 backdrop-blur sm:px-6">
         <span className="s-logo rounded-lg"><img src={logo.url} alt="DepthLens logo" className="size-9 rounded-lg" /></span>
         <span className="text-lg font-bold tracking-wide">Depth<span className="s-gold">Lens</span></span>
@@ -55,17 +55,17 @@ function Landing() {
         </nav>
       </header>
       <main className="relative z-10 flex flex-1 flex-col">
-        <section className="relative overflow-hidden px-5 pb-10 pt-10 sm:px-6 md:pb-16 md:pt-16">
+        <section className="lp-hero relative overflow-hidden px-5 pb-10 pt-10 sm:px-6 md:pb-16 md:pt-16">
           <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
-          <div aria-hidden className="lp-vignette pointer-events-none absolute inset-0" />
+          <div aria-hidden className="lp-hero-edge pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6">
-            <div className="text-center lg:text-left">
+            <div className="lp-hero-copy text-center lg:text-left">
               <p className="lp-rise lp-badge mx-auto lg:mx-0"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
-              <h1 className="lp-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl">See the order flow <span className="lp-gold-text">behind every candle</span></h1>
-              <p className="lp-rise s-muted mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
+              <h1 className="lp-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl">See the order flow <span className="lp-hero-accent">behind every candle</span></h1>
+              <p className="lp-rise lp-hero-sub mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
               <div className="lp-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".15s" }}>
                 <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
-                <a href="#tools" className="s-btn s-btn-secondary px-6 py-3 text-base">Explore the tools</a>
+                <a href="#tools" className="s-btn lp-btn-quiet px-6 py-3 text-base">Explore the tools</a>
               </div>
             </div>
             <div className="lp-rise relative" style={{ animationDelay: ".05s" }}>

@@ -459,3 +459,24 @@ html.lp-smooth { scroll-behavior: smooth; }
   .lp-rise { animation: none; }
   .lp-seq, .lp-spin, .lp-reveal, .lp-in .lp-seq, .lp-in .lp-spin, .lp-in .lp-reveal { opacity: 1; transform: none; transition: none; animation: none; }
 }
+
+/* ===== Landing hero redesign: neutral terminal palette, landing only ===== */
+.lp-site { --s-hero-bg: #000000; --s-hero-panel: #0D0D0D; --s-hero-raised: #1A1A1A; --s-hero-line: #2A2A2A; --s-hero-white: #FFFFFF; --s-hero-sub: #A3A3A3; }
+.lp-site::before, .lp-site::after { display: none; }
+.lp-hero { background: var(--s-hero-bg); }
+.lp-hero .lp-grid { background-image: linear-gradient(color-mix(in oklab, var(--s-hero-white) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklab, var(--s-hero-white) 4%, transparent) 1px, transparent 1px); background-size: 48px 48px; }
+.lp-hero-edge { background: linear-gradient(to bottom, transparent 60%, var(--s-bg)); }
+.lp-hero-copy h1 { color: var(--s-hero-white); letter-spacing: -0.025em; }
+.lp-hero-accent { color: var(--s-hero-white); }
+.lp-hero-sub { color: var(--s-hero-sub); }
+.lp-hero .lp-badge { border-color: var(--s-hero-line); background: var(--s-hero-panel); color: var(--s-hero-sub); }
+.lp-btn-quiet { background: var(--s-hero-panel); border-color: var(--s-hero-line); color: var(--s-hero-white); }
+.lp-btn-quiet:hover:not(:disabled) { background: var(--s-hero-raised); border-color: color-mix(in oklab, var(--s-hero-white) 22%, var(--s-hero-line)); }
+.lp-hero .lp-stage::after { display: none; }
+.lp-hero .lp-console { border-radius: 10px; border-color: var(--s-hero-line); background: var(--s-hero-panel); box-shadow: 0 24px 48px -24px rgb(0 0 0 / .9); }
+.lp-hero .lp-console::before { display: none; }
+.lp-hero .lp-console-bar { background: var(--s-hero-raised); border-bottom-color: var(--s-hero-line); }
+.lp-hero .lp-tf { color: var(--s-hero-white); background: var(--s-hero-panel); border-color: var(--s-hero-line); }
+.lp-hero .lp-demo { color: var(--s-hero-sub); border-color: var(--s-hero-line); }
+.lp-dots { gap: 5px; margin-right: 4px; }
+.lp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-hero-line); }

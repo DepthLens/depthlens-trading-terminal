@@ -223,6 +223,7 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
     <div ref={stage} className={`lp-stage ${className}`}>
       <div ref={tilt} className="lp-console flex h-full flex-col">
         <div className="lp-console-bar">
+          <span className="lp-dots hidden sm:inline-flex" aria-hidden><i /><i /><i /></span>
           <span className="lp-live" aria-hidden />
           <span className="font-semibold tracking-wide text-[var(--s-text)]">BTCUSDT</span>
           <span className="hidden sm:inline">Perpetual</span>
@@ -230,7 +231,7 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
           <span ref={priceEl} className="ml-1 font-mono font-semibold tabular-nums">—</span>
           <span ref={chgEl} className="font-mono tabular-nums" />
           <span className="ml-auto hidden items-center gap-3 sm:flex"><span>Binance</span><span>Latency <span ref={latEl} className="font-mono tabular-nums text-[var(--s-text)]">12 ms</span></span></span>
-          <span className="lp-demo">Demo feed</span>
+          <span className="lp-demo">Demo data</span>
         </div>
         <div ref={wrap} className="relative min-h-0 flex-1" aria-hidden>
           <canvas ref={cv} className="absolute inset-0 size-full" />
