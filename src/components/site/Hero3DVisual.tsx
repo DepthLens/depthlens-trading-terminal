@@ -190,7 +190,7 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
       if (now - start >= CANDLE_MS) { start = now; cs.push(fresh(live.t + 1)); if (cs.length > KEEP) cs.shift(); scroll = 1; }
       scroll = Math.max(0, scroll - dt / 380);
       rx += (trx - rx) * 0.08; ry += (try_ - ry) * 0.08;
-      const ix = Math.sin(now / 5200) * 0.6, iy = Math.sin(now / 6800 + 1.3) * 0.9; // slow idle drift, < 1.5deg
+      const ix = 0, iy = 0; // no idle drift: landing motion matches terminal
       card.style.setProperty('--tx', `${(rx + ix).toFixed(2)}deg`); card.style.setProperty('--ty', `${(ry + iy).toFixed(2)}deg`);
       draw(now);
     };

@@ -60,19 +60,19 @@ function Landing() {
           <div aria-hidden className="lp-vignette pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6">
             <div className="text-center lg:text-left">
-              <p className="s-rise lp-badge mx-auto lg:mx-0"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
-              <h1 className="s-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl">See the order flow <span className="lp-gold-text">behind every candle</span></h1>
-              <p className="s-rise s-muted mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".75s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
-              <div className="s-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".9s" }}>
+              <p className="lp-rise lp-badge mx-auto lg:mx-0"><span className="lp-live" aria-hidden />Crypto futures &amp; forex · order flow terminal</p>
+              <h1 className="lp-rise mt-5 text-[34px] font-bold leading-[1.08] tracking-tight sm:text-6xl">See the order flow <span className="lp-gold-text">behind every candle</span></h1>
+              <p className="lp-rise s-muted mx-auto mt-5 max-w-xl text-[15px] sm:text-lg lg:mx-0" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
+              <div className="lp-rise mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start" style={{ animationDelay: ".15s" }}>
                 <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
                 <a href="#tools" className="s-btn s-btn-secondary px-6 py-3 text-base">Explore the tools</a>
               </div>
             </div>
-            <div className="s-rise relative" style={{ animationDelay: ".3s" }}>
+            <div className="lp-rise relative" style={{ animationDelay: ".05s" }}>
                             <Hero3DVisual className="h-[300px] w-full sm:h-[380px] lg:h-[440px]" />
             </div>
           </div>
-          <nav aria-label="Tools" className="s-rise lp-tnav relative mx-auto mt-10 max-w-6xl md:mt-14" style={{ animationDelay: ".5s" }}>
+          <nav aria-label="Tools" className="lp-rise lp-tnav relative mx-auto mt-10 max-w-6xl md:mt-14" style={{ animationDelay: ".2s" }}>
             {TOOL_SECTIONS.map((t, i) => { const Icon = TOOL_ICONS[t.kind]; return (
               <a key={t.tool} href={`#tool-${t.kind}`} className="lp-tcard" title={t.title}>
                 <span className="lp-tcard-num">{String(i + 1).padStart(2, "0")}</span>
@@ -80,7 +80,7 @@ function Landing() {
                 <span className="min-w-0"><span className="lp-tcard-name block">{t.name}</span><span className="lp-tcard-sub block">{TOOL_TAGS[t.kind]}</span></span>
               </a>); })}
           </nav>
-          <dl className="s-rise relative mx-auto mt-6 grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--s-border)] bg-[var(--s-border)] sm:grid-cols-4" style={{ animationDelay: ".6s" }}>
+          <dl className="lp-rise relative mx-auto mt-6 grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--s-border)] bg-[var(--s-border)] sm:grid-cols-4" style={{ animationDelay: ".25s" }}>
             {STATS.map(([v, l]) => <div key={l} className="bg-[color-mix(in_oklab,var(--s-surface)_92%,transparent)] flex flex-col-reverse px-4 py-4 text-center"><dt className="s-muted text-xs">{l}</dt><dd className="text-lg font-bold sm:text-xl">{v}</dd></div>)}
           </dl>
         </section>

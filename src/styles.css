@@ -446,3 +446,16 @@ html.lp-smooth { scroll-behavior: smooth; }
   .lp-word, .lp-cta { animation: none; }
   .lp-flash-up, .lp-flash-down { animation: none; }
 }
+
+/* Landing motion = terminal dropdown motion (ps-in): 8px downward reveal, 200ms ease-out, once. */
+@keyframes lp-rise { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.lp-rise { animation: lp-rise .2s ease-out both; }
+.lp-seq, .lp-spin, .lp-spin-left, .lp-spin-right, .lp-reveal { opacity: 0; transform: translateY(-8px); transition: opacity .2s ease-out, transform .2s ease-out; transition-delay: var(--d, 0ms); }
+.lp-in .lp-seq, .lp-in .lp-spin, .lp-reveal.lp-in, .lp-in .lp-reveal { opacity: 1; transform: none; }
+.lp-in .lp-reveal + .lp-reveal { transition-delay: 45ms; }
+.lp-frame, .lp-frame:hover { transform: none; }
+.lp-link svg, .lp-link:hover svg { transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-rise { animation: none; }
+  .lp-seq, .lp-spin, .lp-reveal, .lp-in .lp-seq, .lp-in .lp-spin, .lp-in .lp-reveal { opacity: 1; transform: none; transition: none; animation: none; }
+}
