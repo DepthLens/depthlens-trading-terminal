@@ -20,6 +20,7 @@ const clock = (t: number) => { const m = (9 * 60 + 30 + t) % 1440; return `${Str
 export function Hero3DVisual({ className = '' }: { className?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const tilt = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const priceEl = useRef<HTMLSpanElement>(null);
   const chgEl = useRef<HTMLSpanElement>(null);
@@ -189,7 +190,8 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
       if (now - start >= CANDLE_MS) { start = now; cs.push(fresh(live.t + 1)); if (cs.length > KEEP) cs.shift(); scroll = 1; }
       scroll = Math.max(0, scroll - dt / 380);
       rx += (trx - rx) * 0.08; ry += (try_ - ry) * 0.08;
-      card.style.setProperty('--tx', `${rx.toFixed(2)}deg`); card.style.setProperty('--ty', `${ry.toFixed(2)}deg`);
+      const ix = Math.sin(now / 5200) * 0.6, iy = Math.sin(now / 6800 + 1.3) * 0.9; // slow idle drift, < 1.5deg
+      card.style.setProperty('--tx', `${(rx + ix).toFixed(2)}deg`); card.style.setProperty('--ty', `${(ry + iy).toFixed(2)}deg`);
       draw(now);
     };
     const play = () => { if (running || reduced || !visible || document.hidden) return; running = true; last = performance.now(); raf = requestAnimationFrame(step); };
@@ -197,7 +199,12 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
 
     fit(); draw(performance.now());
     const ro = new ResizeObserver(() => { fit(); draw(performance.now()); }); ro.observe(box);
-    const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; if (visible) play(); else stop(); }); io.observe(box);
+    let rose = false;
+    const io = new IntersectionObserver(([e]) => {
+      visible = !!e?.isIntersecting;
+      if (visible && !rose) { rose = true; if (!reduced) stage.current?.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }); }
+      if (visible) play(); else stop();
+    }); io.observe(box);
     const vis = () => { if (document.hidden) stop(); else play(); };
     document.addEventListener('visibilitychange', vis);
     const move = (e: PointerEvent) => {
@@ -213,7 +220,7 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
   }, []);
 
   return (
-    <div className={`lp-stage ${className}`}>
+    <div ref={stage} className={`lp-stage ${className}`}>
       <div ref={tilt} className="lp-console flex h-full flex-col">
         <div className="lp-console-bar">
           <span className="lp-live" aria-hidden />

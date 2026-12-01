@@ -37,14 +37,14 @@ const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.
 const hash = (a: number, b: number) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /** Seeded BTC-like 1m series: volatility clustering, volume spikes with big moves, taker flow follows direction. Closes wrap to the first open. */
-export function makeSeries(seed = 7, n = L, base = 64250): MBar[] {
+export function makeSeries(seed = 7, n = L, base = 96200): MBar[] {
   const r = rng(seed); const rets: number[] = []; let vol = 0.0009;
   for (let i = 0; i < n; i++) { vol = Math.max(0.0004, Math.min(0.003, vol * 0.85 + 0.00015 + Math.abs(gauss(r)) * 0.0002 + (r() < 0.06 ? 0.0012 : 0))); rets.push(gauss(r) * vol); }
   const mean = rets.reduce((a, b) => a + b, 0) / n; let p = base; const out: MBar[] = [];
   rets.forEach((ret0, i) => {
     const ret = ret0 - mean, o = p, c = o + base * ret, mv = Math.min(4, Math.abs(ret) / 0.0009);
     const hi = Math.max(o, c) * (1 + Math.abs(gauss(r)) * 0.00035), lo = Math.min(o, c) * (1 - Math.abs(gauss(r)) * 0.00035);
-    const volume = (40 + 60 * r() + 90 * mv * mv + (r() < 0.08 ? 260 : 0)) * 0.06;
+    const volume = (40 + 60 * r() + 90 * mv * mv + (r() < 0.08 ? 260 : 0)) * 0.06 * (64250 / base); // same USDT notional at any base price
     const buyFrac = Math.max(0.08, Math.min(0.92, 0.5 + Math.sign(ret) * Math.min(0.2, mv * 0.08) + gauss(r) * 0.04));
     out.push({ time: T0 + i * 60000, open: o, high: hi, low: lo, close: c, volume, takerBuy: volume * buyFrac }); p = c;
   });
