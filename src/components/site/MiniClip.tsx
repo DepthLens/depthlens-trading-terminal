@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Play } from 'lucide-react';
 import type { ClipKind, Pal } from '@/lib/landing-clips';
 
@@ -53,8 +53,12 @@ export function MiniClip({ kind, label }: { kind: ClipKind; label: string }) {
     });
     return () => { dead = true; stop(); };
   }, [near, still, kind, id]);
+  // Subtle tilt toward the pointer (mouse only, never with reduced motion).
+  const tilt = (e: PointerEvent<HTMLDivElement>) => { const el = frameRef.current; if (!el || e.pointerType !== 'mouse' || reducedMotion()) return; const r = el.getBoundingClientRect();
+    el.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - .5) * 6).toFixed(2)}deg`); el.style.setProperty('--rx', `${((.5 - (e.clientY - r.top) / r.height) * 5).toFixed(2)}deg`); };
+  const untilt = () => { const el = frameRef.current; if (!el) return; el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); };
   return (
-    <div ref={frameRef} className="lp-frame">
+    <div ref={frameRef} className="lp-frame" onPointerMove={tilt} onPointerLeave={untilt}>
       <div className="lp-frame-bar"><i /><i /><i /><span className="lp-frame-name">{label}</span><span className="lp-frame-sym">BTCUSDT</span><span className="lp-tf">1m</span><span className="lp-frame-demo">Demo data</span></div>
       <div ref={box} className="relative aspect-[16/10] w-full" data-clip={kind}>
         {near && <canvas ref={cv} className="absolute inset-0 size-full" aria-label={`${label} preview with demo data`} role="img" />}
