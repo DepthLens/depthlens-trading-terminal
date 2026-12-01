@@ -9,7 +9,7 @@ const seq = (step: number) => ({ '--d': `${step * 45}ms` }) as CSSProperties;
  *  On first view the parts appear one by one: label → title → text → preview (3D spin-in from its own side) → bullets → link. */
 export function ToolSection({ info, index, flip, onOpen }: { info: ToolInfo; index: number; flip: boolean; onOpen: (tool: string) => void }) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => { const el = ref.current; if (!el) return; const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { el.classList.add('lp-in'); io.disconnect(); } }, { threshold: .15 }); io.observe(el); return () => io.disconnect(); }, []);
+  useEffect(() => { const el = ref.current; if (!el) return; const io = new IntersectionObserver(([e]) => { if (!e) return; el.classList.toggle('lp-in', e.isIntersecting); }, { threshold: .15 }); io.observe(el); return () => io.disconnect(); }, []);
   const Icon = TOOL_ICONS[info.kind];
   const textCol = flip ? 'md:col-start-1' : 'md:col-start-2', clipCol = flip ? 'md:col-start-2' : 'md:col-start-1';
   return (
