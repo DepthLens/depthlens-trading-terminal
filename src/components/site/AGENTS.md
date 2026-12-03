@@ -4,3 +4,5 @@
 - Landing hero uses its own neutral palette (.lp-site/.lp-hero tokens in styles.css: black base, #0D0D0D panel, #2A2A2A lines, white headline); gold only on Open Terminal; no blur orbs or glow under the console. Login/register keep the shared .dl-site look (user asked for a hero-only redesign).
 - Hero layout uses CSS grid areas (.lp-hero-layout: copy/view/actions/points) so phones stack headline → product view → buttons while desktop puts the view in its own column; keeps one DOM order for both.
 - Landing tools are grouped into four suites (SUITES in routes/index.tsx; TOOL_SECTIONS kept in suite order so numbering stays 01–09); ribbon, tool sections and numbering all derive from it so they never disagree.
+
+- --s-* site tokens alias the theme's --t-* so one saved theme recolours all pages.

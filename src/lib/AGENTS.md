@@ -15,3 +15,5 @@
 - Membership rules mirror SQL in browser-safe membership.ts; admin/membership writes go only through SECURITY DEFINER RPCs that check is_admin(), and TerminalView locks tools by deriving a view of saved switches (never rewriting them).
 - Drawing tools: rules/storage in browser-safe drawing-data.ts (per-symbol localStorage, time/price anchors converted through bar logical indexes so drawings survive timeframe changes), one DrawingPrimitive per chart draws everything; DrawingTools.tsx owns the left rail and pointer handling, consuming events in capture phase only while drawing/dragging so chart panning is unaffected otherwise.
 - Drawing toolbar upgrade: tool groups/favourites/magnet mode/keep-mode live in saved DrawPrefs (localStorage, old boolean magnet migrates to strong); undo/redo is the in-memory DrawHistory of whole lists per chart. Drawings stay browser-only per the terminal-settings rule, so no cloud sync table.
+
+- Avatars: private `avatars` bucket, path in profiles.avatar_url, signed URLs.
