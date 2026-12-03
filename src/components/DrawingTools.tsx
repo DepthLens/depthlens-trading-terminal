@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import {
   Crosshair, Dot, MousePointer2, Eraser, Slash, ArrowUpRight, MoveDiagonal, Minus, MoveRight, SeparatorVertical, Equal,
   Rows3, AlignVerticalSpaceAround, Square, Circle, Spline, Brush, Type, StickyNote, ArrowRight, Tag, TrendingUp, TrendingDown,
-  Ruler, MoveVertical, MoveHorizontal, ZoomIn, Magnet, Eye, EyeOff, Lock, LockOpen, Trash2, PencilRuler, X, Star, Copy,
-  Settings2, Pencil, Undo2, Redo2, GripVertical,
+  Ruler, MoveVertical, MoveHorizontal, ZoomIn, Magnet, Eye, EyeOff, Lock, LockOpen, Trash2, Star, Copy,
+  Settings2, Pencil, Undo2, Redo2, GripVertical, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import type { ProfileChart } from '@/components/VolumeProfile';
 import type { PriceSpec } from '@/lib/market-data';
@@ -300,24 +300,27 @@ export function DrawingTools({ chartRef, hostRef, symbol, minutes, spec, mobile,
   const toggleFav = (t: ToolId) => { const favs = prefs.favs.includes(t) ? prefs.favs.filter(f => f !== t) : [...prefs.favs, t]; setPrefs({ ...prefs, favs }); };
   const pickAny = (t: ToolId) => setTool(tool === t && !isPointer(t) ? 'cursor' : t);
 
-  const btn = (active: boolean) => `relative grid size-8 shrink-0 place-items-center rounded-md transition-colors [&_svg]:size-[18px] ${active ? 'bg-t-border text-t-text' : 'text-t-muted hover:bg-t-border/60 hover:text-t-text'}`;
+  // Hairline, square-cornered buttons with a thin-stroke icon; the active tool gets a tinted fill and an accent edge.
+  const btn = (active: boolean) => `relative grid size-8 shrink-0 place-items-center rounded-[3px] transition-colors duration-150 [&_svg]:size-[17px] [&_svg]:stroke-[1.6] ${active ? 'bg-t-text/[0.10] text-t-text shadow-[inset_2px_0_0_var(--t-accent)]' : 'text-t-muted hover:bg-t-text/[0.06] hover:text-t-text'}`;
   const tip = (t: ToolDef) => t.key ? `${t.label} (${t.key})` : t.label;
   const magnetLabel = prefs.magnet === 'off' ? 'Magnet off' : prefs.magnet === 'weak' ? 'Weak magnet' : 'Strong magnet';
-  const rail = <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" data-testid="drawing-toolbar" className={mobile ? 'flex max-h-[calc(100%-6rem)] flex-col items-center gap-0.5 overflow-y-auto rounded-md border border-t-border bg-t-panel/95 p-1' : 'flex w-10 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-t-border bg-t-panel py-1.5'}>
+  const rail = <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" data-testid="drawing-toolbar" className={mobile ? 'draw-rail-in flex h-full w-11 flex-col items-center gap-px overflow-y-auto rounded-r-[4px] border border-l-0 border-t-border bg-t-panel/95 py-1 shadow-[4px_0_16px_-8px_rgb(0_0_0/0.6)] backdrop-blur-sm' : 'flex w-11 shrink-0 flex-col items-center gap-px overflow-y-auto border-r border-t-border bg-t-panel py-1'}>
     {GROUPS.map((g, i) => {
       const activeId = g.tools.some(t => t.id === tool) ? tool : prefs.groupSel[g.id] ?? g.tools[0]!.id;
       const def = toolDef(activeId) ?? g.tools[0]!;
-      return <div key={g.id} className={`relative flex flex-col items-center ${i === 1 || i === 6 ? 'mt-0.5 border-t border-t-border pt-1' : ''}`}>
+      return <div key={g.id} className="group/tool relative flex flex-col items-center">
+        {(i === 1 || i === 6) && <span aria-hidden className="my-1 h-px w-6 bg-t-border" />}
         <button type="button" title={tip(def)} aria-label={def.label} aria-pressed={tool === def.id} className={btn(tool === def.id)} onClick={() => pickAny(def.id)}>{def.icon}</button>
         {g.tools.length > 1 && <button type="button" data-draw-pop aria-label={`More ${g.label.toLowerCase()} tools`} aria-expanded={flyout?.group === g.id} title={`${g.label}: more tools`}
-          className="absolute -right-0.5 bottom-0 grid size-3 place-items-center text-t-muted hover:text-t-text"
+          className="absolute bottom-0 right-0 grid size-3 place-items-center text-t-muted/50 transition-colors group-hover/tool:text-t-muted hover:!text-t-text"
           onClick={e => { const r = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect(); setFlyout(flyout?.group === g.id ? null : { group: g.id, left: r.right + 6, top: r.top }); }}>
-          <svg viewBox="0 0 6 6" className="!size-1.5" fill="currentColor"><path d="M6 0v6H0z" /></svg>
+          <svg viewBox="0 0 5 5" className="!size-[5px]" fill="currentColor"><path d="M5 0v5H0z" /></svg>
         </button>}
       </div>;
     })}
-    <div className="mt-auto flex flex-col items-center gap-0.5 border-t border-t-border pt-1">
-      <button type="button" title={`${magnetLabel} (click to change)`} aria-label={magnetLabel} aria-pressed={prefs.magnet !== 'off'} className={btn(prefs.magnet !== 'off')} onClick={() => setPrefs({ ...prefs, magnet: nextMagnet(prefs.magnet) })}><Magnet />{prefs.magnet !== 'off' && <span className="absolute bottom-0 right-0.5 text-[8px] font-bold leading-none">{prefs.magnet === 'weak' ? 'W' : 'S'}</span>}</button>
+    <div className="mt-auto flex flex-col items-center gap-px pt-1">
+      <span aria-hidden className="mb-1 h-px w-6 bg-t-border" />
+      <button type="button" title={`${magnetLabel} (click to change)`} aria-label={magnetLabel} aria-pressed={prefs.magnet !== 'off'} className={btn(prefs.magnet !== 'off')} onClick={() => setPrefs({ ...prefs, magnet: nextMagnet(prefs.magnet) })}><Magnet />{prefs.magnet !== 'off' && <span className="absolute bottom-0.5 right-0.5 text-[7px] font-semibold leading-none text-t-muted">{prefs.magnet === 'weak' ? 'W' : 'S'}</span>}</button>
       <button type="button" title={prefs.keep ? 'Keep drawing mode: on' : 'Keep drawing mode: off'} aria-label="Keep drawing mode" aria-pressed={prefs.keep} className={btn(prefs.keep)} onClick={() => setPrefs({ ...prefs, keep: !prefs.keep })}><Pencil /></button>
       <button type="button" title={prefs.locked ? 'Unlock drawings' : 'Lock all drawings'} aria-label={prefs.locked ? 'Unlock drawings' : 'Lock all drawings'} aria-pressed={prefs.locked} className={btn(prefs.locked)} onClick={() => setPrefs({ ...prefs, locked: !prefs.locked })}>{prefs.locked ? <Lock /> : <LockOpen />}</button>
       <button type="button" title={prefs.hidden ? 'Show drawings' : 'Hide drawings'} aria-label={prefs.hidden ? 'Show drawings' : 'Hide drawings'} aria-pressed={prefs.hidden} className={btn(prefs.hidden)} onClick={() => setPrefs({ ...prefs, hidden: !prefs.hidden })}>{prefs.hidden ? <EyeOff /> : <Eye />}</button>
@@ -329,12 +332,12 @@ export function DrawingTools({ chartRef, hostRef, symbol, minutes, spec, mobile,
 
   const flyGroup = flyout ? GROUPS.find(g => g.id === flyout.group) : undefined;
   const flyoutEl = flyGroup && flyout && typeof document !== 'undefined' && createPortal(
-    <div data-draw-pop role="menu" aria-label={`${flyGroup.label} tools`} className="fixed z-50 min-w-52 rounded-md border border-t-border bg-t-panel p-1 text-t-text shadow-xl ps-in"
+    <div data-draw-pop role="menu" aria-label={`${flyGroup.label} tools`} className="fixed z-50 min-w-52 rounded-[4px] border border-t-border bg-t-panel py-1 text-t-text shadow-[0_12px_32px_-8px_rgb(0_0_0/0.7)] ps-in"
       style={{ left: Math.min(flyout.left, window.innerWidth - 220), top: Math.min(flyout.top, window.innerHeight - flyGroup.tools.length * 34 - 30) }}>
       <div className="px-2 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-t-muted">{flyGroup.label}</div>
-      {flyGroup.tools.map(t => <div key={t.id} className={`flex items-center gap-1 rounded ${tool === t.id ? 'bg-t-border' : 'hover:bg-t-border/60'}`}>
-        <button type="button" role="menuitem" className="flex flex-1 items-center gap-2 px-2 py-1.5 text-left text-xs [&_svg]:size-4" onClick={() => pick(flyGroup, t.id)}>
-          {t.icon}<span className="flex-1">{t.label}</span>{t.key && <span className="text-[10px] text-t-muted">{t.key}</span>}
+      {flyGroup.tools.map(t => <div key={t.id} className={`flex items-center gap-1 ${tool === t.id ? 'bg-t-text/[0.10] shadow-[inset_2px_0_0_var(--t-accent)]' : 'hover:bg-t-text/[0.06]'}`}>
+        <button type="button" role="menuitem" className="flex flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-xs [&_svg]:size-4 [&_svg]:stroke-[1.6] [&_svg]:text-t-muted" onClick={() => pick(flyGroup, t.id)}>
+          {t.icon}<span className="flex-1">{t.label}</span>{t.key && <span className="font-mono text-[10px] text-t-muted">{t.key}</span>}
         </button>
         <button type="button" aria-label={prefs.favs.includes(t.id) ? `Remove ${t.label} from favourites` : `Add ${t.label} to favourites`} aria-pressed={prefs.favs.includes(t.id)}
           className="grid size-7 place-items-center text-t-muted hover:text-t-text [&_svg]:size-3.5" onClick={() => toggleFav(t.id)}>
@@ -356,19 +359,21 @@ export function DrawingTools({ chartRef, hostRef, symbol, minutes, spec, mobile,
   const sel = selected;
   const smallBtn = 'grid size-6 place-items-center rounded text-t-muted hover:bg-t-border hover:text-t-text [&_svg]:size-3.5';
   const overlays = portal && createPortal(<>
-    {mobile && <div className="absolute left-1.5 top-14 z-20 flex max-h-[calc(100%-4rem)] flex-col items-start gap-1">
-      <button type="button" aria-label={mobileOpen ? 'Close drawing tools' : 'Drawing tools'} aria-expanded={mobileOpen} className="grid size-10 place-items-center rounded-md border border-t-border bg-t-panel/90 text-t-text [&_svg]:size-5" onClick={() => setMobileOpen(o => !o)}>{mobileOpen ? <X /> : <PencilRuler />}</button>
+    {mobile && <div className="absolute bottom-12 left-0 top-14 z-20 flex items-start">
       {mobileOpen && rail}
+      {/* Slim edge tab docked to the chart's left edge; the rail slides out from it instead of a floating button. */}
+      <button type="button" aria-label={mobileOpen ? 'Close drawing tools' : 'Drawing tools'} aria-expanded={mobileOpen} data-testid="drawing-dock-tab"
+        className={`grid h-11 w-5 place-items-center rounded-r-[4px] border border-l-0 border-t-border bg-t-panel/90 text-t-muted backdrop-blur-sm transition-colors hover:text-t-text [&_svg]:size-3.5 ${mobileOpen ? 'mt-1' : ''}`} onClick={() => setMobileOpen(o => !o)}>{mobileOpen ? <ChevronLeft /> : <ChevronRight />}</button>
     </div>}
     {prefs.favs.length > 0 && <div role="toolbar" aria-label="Favourite drawing tools" className="absolute z-20 flex items-center gap-0.5 rounded-md border border-t-border bg-t-panel/95 p-0.5 shadow-lg"
-      style={{ left: favPos?.x ?? (mobile ? 56 : 8), top: favPos?.y ?? 34 }}>
+      style={{ left: favPos?.x ?? (mobile ? 28 : 8), top: favPos?.y ?? 34 }}>
       <span onPointerDown={startFavDrag} title="Drag to move" className="grid h-7 w-3 cursor-grab place-items-center text-t-muted touch-none [&_svg]:size-3"><GripVertical /></span>
       {prefs.favs.map(id => { const t = toolDef(id); return t && <button key={id} type="button" title={tip(t)} aria-label={`Favourite: ${t.label}`} aria-pressed={tool === id} className={`${btn(tool === id)} !size-7 [&_svg]:!size-4`} onClick={() => pickAny(id)}>{t.icon}</button>; })}
     </div>}
-    {sel && !textEdit && barPos && <div role="toolbar" aria-label="Selected drawing" data-testid="drawing-selection-bar" className="absolute z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-t-border bg-t-panel/95 p-1 shadow-lg" style={{ left: barPos.left, top: barPos.top }}>
+    {sel && !textEdit && barPos && <div role="toolbar" aria-label="Selected drawing" data-testid="drawing-selection-bar" className="absolute z-20 flex -translate-x-1/2 items-center gap-1 rounded-[4px] border border-t-border bg-t-panel/95 px-1.5 py-1 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.7)]" style={{ left: barPos.left, top: barPos.top }}>
       <span className="px-1 text-[10px] text-t-muted">{drawingName(sel.kind)}</span>
       {sel.kind !== 'long' && sel.kind !== 'short' && <>
-        {DRAW_COLORS.map(c => <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={sel.color === c} className={`size-4 rounded-full border-2 ${sel.color === c ? 'border-t-text' : 'border-transparent'}`} style={{ background: c }} onClick={() => patch(sel.id, { color: c })} />)}
+        {DRAW_COLORS.map(c => <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={sel.color === c} className={`size-4 rounded-[3px] ring-1 ring-inset ring-black/25 ${sel.color === c ? 'outline outline-1 outline-offset-1 outline-t-text' : ''}`} style={{ background: c }} onClick={() => patch(sel.id, { color: c })} />)}
         <span className="mx-0.5 h-4 w-px bg-t-border" />
       </>}
       {!TEXT_KINDS.includes(sel.kind) && sel.kind !== 'long' && sel.kind !== 'short' && <>

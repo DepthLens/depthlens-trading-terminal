@@ -546,3 +546,14 @@ html.lp-smooth { scroll-behavior: smooth; }
   .lp-area-actions .s-btn { width: 100%; }
   .lp-user-name { max-width: 6.5rem; }
 }
+
+/* Phone drawing rail slides out from the chart's left edge (same 200ms ease-out as the terminal dropdowns). */
+@keyframes draw-rail-in { from { opacity: 0; transform: translateX(-100%); } to { opacity: 1; transform: none; } }
+.draw-rail-in { animation: draw-rail-in 200ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .draw-rail-in { animation: none; } }
+/* Login/register previews: two small cards per row, so the frame bar keeps only the tool name and the demo tag. */
+.lg-clips .lp-frame-bar { padding: 5px 8px; gap: 4px; }
+.lg-clips .lp-frame-bar i { display: none; }
+.lg-clips .lp-frame-bar .lp-frame-name { margin-left: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lg-clips .lp-frame-sym, .lg-clips .lp-tf { display: none; }
+.lg-clips .lp-frame-demo { white-space: nowrap; flex-shrink: 0; }

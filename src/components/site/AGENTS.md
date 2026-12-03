@@ -6,3 +6,4 @@
 - Landing tools are grouped into four suites (SUITES in routes/index.tsx; TOOL_SECTIONS kept in suite order so numbering stays 01–09); ribbon, tool sections and numbering all derive from it so they never disagree.
 
 - --s-* site tokens alias the theme's --t-* so one saved theme recolours all pages.
+- Login/register previews reuse MiniClip via AuthFlowPanel (AuthShell `previews` prop for register) so all pages share one preview engine; .lg-clips trims the frame bar for two-per-row cards.

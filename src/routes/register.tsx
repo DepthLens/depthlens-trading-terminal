@@ -49,7 +49,7 @@ function Register() {
     </AuthShell>
   );
   return (
-    <AuthShell title="Create your account" subtitle="Start watching the order flow">
+    <AuthShell title="Create your account" subtitle="Start watching the order flow" previews>
       <form onSubmit={e => void submit(e)} onInvalidCapture={invalidHandler(setError)}>
         <label className="s-label" htmlFor="email">Email</label>
         <input id="email" type="email" required value={email} onChange={e => setEmail(e.target.value)} className="s-input mb-4" placeholder="you@example.com" />
