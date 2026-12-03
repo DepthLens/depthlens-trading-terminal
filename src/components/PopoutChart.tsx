@@ -10,6 +10,7 @@ import { PricePressure } from '@/components/PricePressure';
 import { PP_KEY, PP_DEFAULT, restorePressure, type PpSettings } from '@/lib/price-pressure';
 import { PressureStrip } from './PressureStrip';
 import { priceSpec } from '@/lib/market-data';
+import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 
 // lightweight-charts cannot parse oklch(); resolve every theme token to rgb through a canvas, with a safe fallback
 // so a missing or unparsable variable can never crash chart creation.
@@ -170,10 +171,23 @@ export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symb
     return () => { stopped = true; api.disposed = true; abort.abort(); clearTimeout(retry); const s = ws; ws = null; s?.close(); chartRef.current = null; chart.remove(); };
   }, [symbol, minutes, source, theme, attempt]);
 
+  const zoom = (factor: number) => {
+    const scale = chartRef.current?.chart.timeScale(), range = scale?.getVisibleLogicalRange();
+    if (!scale || !range) return;
+    const width = Math.max(10, Math.min(2000, (range.to - range.from) * factor)), mid = (range.to + range.from) / 2;
+    scale.setVisibleLogicalRange({ from: mid - width / 2, to: mid + width / 2 });
+  };
+  const reset = () => { const chart = chartRef.current?.chart; if (!chart) return; chart.timeScale().applyOptions({ barSpacing: 8, rightOffset: 8 }); chart.priceScale('right').applyOptions({ autoScale: true }); chart.timeScale().scrollToRealTime(); };
+  const btn = 'flex size-8 items-center justify-center rounded text-t-text hover:bg-t-border [&_svg]:size-4';
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-testid="popout-chart">
       <div ref={ref} data-testid="popup-candles" className="min-h-0 flex-1" />
       {phase === 'ready' && chartRef.current && <PopupSections key={revision} chartRef={chartRef} hostRef={ref} symbol={symbol} minutes={minutes} settings={settings} onChange={changeSettings} revision={revision} />}
+      {phase === 'ready' && <div data-testid="chart-dock" className="absolute bottom-12 left-1/2 z-10 flex -translate-x-1/2 gap-1 rounded-md border border-t-border bg-t-panel/95 p-1">
+        <button type="button" className={btn} aria-label="Zoom In" title="Zoom In" onClick={() => zoom(0.75)}><ZoomIn /></button>
+        <button type="button" className={btn} aria-label="Zoom Out" title="Zoom Out" onClick={() => zoom(1.3333)}><ZoomOut /></button>
+        <button type="button" className={btn} aria-label="Reload" title="Reload — latest candle and default zoom" onClick={reset}><RotateCcw /></button>
+      </div>}
       {phase === 'loading' && <div role="status" className="absolute inset-0 z-20 flex items-center justify-center bg-t-bg text-sm text-t-muted">Loading candles...</div>}
       {phase === 'error' && <div role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-t-bg text-sm"><span className="text-t-down">Could not load candles for {symbol}.</span><button type="button" onClick={() => setAttempt(v => v + 1)} className="rounded border border-t-border bg-t-panel px-3 py-1.5 text-t-text hover:bg-t-border">Retry</button></div>}
     </div>
