@@ -1,5 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { loadProfile, type Profile } from "@/lib/session";
+import { ProfileModal } from "@/components/ProfileModal";
+import { UserAvatar } from "@/components/UserAvatar";
+import { applyTheme, readSavedTheme } from "@/lib/themes";
+import { STORAGE_KEY } from "@/lib/terminal-state";
 import { PriceTicker } from "@/components/site/PriceTicker";
 import { ToolSection, type ToolInfo } from "@/components/site/ToolSection";
 import { TerminalChooser } from "@/components/site/TerminalChooser";
@@ -51,7 +57,27 @@ const STATS: [string, string][] = [["9", "Order flow tools"], ["2", "Exchange fe
 function Landing() {
   const [choose, setChoose] = useState(false);
   const [tool, setTool] = useState<string | null>(null);
-  const open = (t: string | null) => { setTool(t); setChoose(true); };
+  const navigate = useNavigate();
+  const [account, setAccount] = useState<Profile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [theme, setThemeState] = useState("gold");
+  useEffect(() => {
+    setThemeState(readSavedTheme(STORAGE_KEY));
+    let on = true;
+    const sync = (uid: string | undefined) => { if (!uid) { setAccount(null); setAuthReady(true); return; } void loadProfile(uid).then(p => { if (on) { setAccount(p); setAuthReady(true); } }); };
+    void supabase.auth.getSession().then(({ data }) => sync(data.session?.user.id));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => sync(s?.user.id));
+    return () => { on = false; sub.subscription.unsubscribe(); };
+  }, []);
+  // Same saved theme the terminal uses, so the whole site switches together.
+  const setTheme = (t: string) => {
+    setThemeState(t); applyTheme(t);
+    try { const o = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}; localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...o, theme: t })); } catch { /* storage blocked */ }
+  };
+  // Only registered, signed-in users can open the terminal.
+  const open = (t: string | null) => { if (!account) { void navigate({ to: "/register" }); return; } setTool(t); setChoose(true); };
+  const userName = account ? (account.display_name || account.email.split("@")[0] || "Trader") : "";
   const headerRef = useRef<HTMLElement>(null);
   return (
     <div className="dl-site lp-site flex min-h-dvh flex-col">
@@ -62,8 +88,12 @@ function Landing() {
           <a href="#tools">Tools</a><a href="#specs">Specs</a><a href="#pricing">Pricing</a><a href="#terminals">Terminals</a><a href="mailto:depthlens.coy@gmail.com">Support</a>
         </nav>
         <nav className="ml-auto flex items-center gap-2">
+          {account ? <button type="button" onClick={() => setShowProfile(true)} aria-label="Open profile" className="flex min-w-0 items-center gap-2 rounded-full border border-[var(--s-border)] py-1 pl-1 pr-3">
+            <UserAvatar path={account.avatar_url} name={userName} className="size-8 bg-[var(--s-surface)] text-sm text-[var(--s-gold)]" />
+            <span className="lp-user-name max-w-40 truncate text-sm font-medium">{userName}</span>
+          </button> : authReady && <>
           <Link to="/login" className="s-btn s-btn-secondary px-3 py-2 sm:px-4">Login</Link>
-          <Link to="/register" className="s-btn s-btn-primary px-3 py-2 sm:px-4">Register</Link>
+          <Link to="/register" className="s-btn s-btn-primary px-3 py-2 sm:px-4">Register</Link></>}
         </nav>
       </header>
       <main className="relative z-10 flex flex-1 flex-col">
@@ -77,7 +107,7 @@ function Landing() {
               <p className="lp-rise lp-hero-sub mt-5 max-w-[34rem] text-[15px] leading-relaxed sm:text-[17px]" style={{ animationDelay: ".1s" }}>A live order flow terminal for Binance USDT futures. Real-time charts, multi-pair tabs, and any timeframe you want — right in your browser, no install.</p>
             </div>
             <div className="lp-rise lp-area-view relative" style={{ animationDelay: ".05s" }}>
-              <Hero3DVisual className="h-[340px] w-full sm:h-[420px] lg:h-[500px]" />
+              <Hero3DVisual className="h-[300px] w-full sm:h-[420px] lg:h-[500px]" />
             </div>
             <div className="lp-rise lp-area-actions" style={{ animationDelay: ".15s" }}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -135,6 +165,7 @@ function Landing() {
           </div>
         </section>
       </main>
+      {showProfile && account && <ProfileModal account={account} theme={theme} setTheme={setTheme} forex={null} onClose={() => setShowProfile(false)} />}
       <TerminalChooser open={choose} tool={tool} onClose={() => setChoose(false)} />
       <SiteFooter logoUrl={logo.url} onOpenTool={open} />
     </div>

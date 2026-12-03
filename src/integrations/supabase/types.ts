@@ -329,6 +329,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_url: string | null
           beta_access: boolean
           created_at: string
           display_name: string | null
@@ -337,6 +338,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar_url?: string | null
           beta_access?: boolean
           created_at?: string
           display_name?: string | null
@@ -344,6 +346,7 @@ export type Database = {
           id: string
         }
         Update: {
+          avatar_url?: string | null
           beta_access?: boolean
           created_at?: string
           display_name?: string | null

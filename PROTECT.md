@@ -38,6 +38,8 @@ Read this file before any change. It applies to every future request.
 - Front page, login and register pages
 - Front page Memberships section: the three Profile plans (from plans.ts) as cards with Choose plan → WhatsApp, revealed with the landing rise animation. Terminal chart area replays the same rise animation on first show, pair change and tool on/off (opacity/transform only, reduced-motion fade).
 - DepthLens logo and favicon
+- Site-wide theme: the Profile theme (nine presets incl. Onyx & Champagne Gold) recolours terminal, landing, login and register together; Black & Gold keeps the neutral hero.
+- Landing header shows the signed-in user's picture and name (opens Profile); signed-out visitors see Login/Register and Open Terminal sends them to Register. Profile picture upload (PNG/JPG/WebP ≤2 MB, private avatars bucket).
 
 ## 2. Rules
 - Before any change, read PROTECT.md.

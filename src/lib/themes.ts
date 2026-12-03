@@ -27,6 +27,31 @@ export const THEME_PRESETS: ThemePreset[] = [
     '--t-text': '#FFFFFF', '--t-muted': '#B8C2E0', '--t-accent': '#FF3D8B', '--t-accent-hover': '#FF5C9E', '--t-accent-press': '#E52F79',
     '--t-ring': '#FF3D8B', '--t-accent-fg': '#FFFFFF', '--t-accent-fg-sm': '#FFFFFF', '--t-grid': 'rgba(255,255,255,0.06)', '--t-crosshair': 'rgba(255,255,255,0.6)',
   } },
+  { id: 'champagne', label: 'Onyx & Champagne Gold', swatch: ['#0B0A08', '#D4AF37'], tokens: {
+    '--t-bg': '#0B0A08', '--t-panel': '#15130F', '--t-raised': '#1F1C16', '--t-border': '#2A251C', '--t-control-border': '#3A3326', '--t-disabled': '#6E6656',
+    '--t-text': '#F3EEE3', '--t-muted': '#A39A88', '--t-accent': '#D4AF37', '--t-accent-hover': '#E6C55A', '--t-accent-press': '#B8962A',
+    '--t-ring': '#D4AF37', '--t-accent-fg': '#0B0A08', '--t-accent-fg-sm': '#0B0A08', '--t-grid': 'rgba(255,255,255,0.06)', '--t-crosshair': 'rgba(255,255,255,0.6)',
+  } },
+  { id: 'emerald', label: 'Obsidian & Emerald', swatch: ['#060D0B', '#10B981'], tokens: {
+    '--t-bg': '#060D0B', '--t-panel': '#0C1714', '--t-raised': '#13211D', '--t-border': '#1B2D27', '--t-control-border': '#264038', '--t-disabled': '#5A6F68',
+    '--t-text': '#E6F2EE', '--t-muted': '#86A39A', '--t-accent': '#10B981', '--t-accent-hover': '#34D399', '--t-accent-press': '#059669',
+    '--t-ring': '#10B981', '--t-accent-fg': '#04130E', '--t-accent-fg-sm': '#04130E', '--t-grid': 'rgba(255,255,255,0.06)', '--t-crosshair': 'rgba(255,255,255,0.6)',
+  } },
+  { id: 'amethyst', label: 'Midnight & Amethyst', swatch: ['#0C0A16', '#A855F7'], tokens: {
+    '--t-bg': '#0C0A16', '--t-panel': '#151226', '--t-raised': '#1E1A35', '--t-border': '#2A2447', '--t-control-border': '#3A325E', '--t-disabled': '#6D6690',
+    '--t-text': '#EEEAFB', '--t-muted': '#A39CC4', '--t-accent': '#A855F7', '--t-accent-hover': '#C084FC', '--t-accent-press': '#9333EA',
+    '--t-ring': '#A855F7', '--t-accent-fg': '#FFFFFF', '--t-accent-fg-sm': '#FFFFFF', '--t-grid': 'rgba(255,255,255,0.06)', '--t-crosshair': 'rgba(255,255,255,0.6)',
+  } },
+  { id: 'cyan', label: 'Slate & Ice Cyan', swatch: ['#0B1118', '#22D3EE'], tokens: {
+    '--t-bg': '#0B1118', '--t-panel': '#121B25', '--t-raised': '#1A2633', '--t-border': '#243243', '--t-control-border': '#324457', '--t-disabled': '#64748B',
+    '--t-text': '#E5EEF6', '--t-muted': '#94A3B8', '--t-accent': '#22D3EE', '--t-accent-hover': '#67E8F9', '--t-accent-press': '#06B6D4',
+    '--t-ring': '#22D3EE', '--t-accent-fg': '#04131A', '--t-accent-fg-sm': '#04131A', '--t-grid': 'rgba(255,255,255,0.06)', '--t-crosshair': 'rgba(255,255,255,0.6)',
+  } },
+  { id: 'crimson', label: 'Graphite & Crimson', swatch: ['#0E0E10', '#EF4444'], tokens: {
+    '--t-bg': '#0E0E10', '--t-panel': '#17171A', '--t-raised': '#212125', '--t-border': '#2D2D33', '--t-control-border': '#3D3D45', '--t-disabled': '#6B6B75',
+    '--t-text': '#F1F1F3', '--t-muted': '#A1A1AA', '--t-accent': '#EF4444', '--t-accent-hover': '#F87171', '--t-accent-press': '#DC2626',
+    '--t-ring': '#EF4444', '--t-accent-fg': '#FFFFFF', '--t-accent-fg-sm': '#FFFFFF', '--t-grid': 'rgba(255,255,255,0.06)', '--t-crosshair': 'rgba(255,255,255,0.6)',
+  } },
 ];
 export const DEFAULT_THEME = 'gold';
 export const PICKER_THEMES = THEME_PRESETS.map(t => t.id);

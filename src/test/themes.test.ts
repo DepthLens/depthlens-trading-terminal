@@ -4,8 +4,8 @@ import { initialState, restoreState } from '@/lib/terminal-state';
 
 const tok = (id: string, k: string) => THEME_PRESETS.find(p => p.id === id)!.tokens[k];
 describe('theme presets', () => {
-  it('picker lists exactly the four presets with Black & Gold as default', () => {
-    expect(THEME_PRESETS.map(p => p.label)).toEqual(['Black & Gold', 'White & Royal Blue', 'Black & White', 'Navy & Pink']);
+  it('picker lists the nine presets with Black & Gold as default', () => {
+    expect(THEME_PRESETS.map(p => p.label)).toEqual(['Black & Gold', 'White & Royal Blue', 'Black & White', 'Navy & Pink', 'Onyx & Champagne Gold', 'Obsidian & Emerald', 'Midnight & Amethyst', 'Slate & Ice Cyan', 'Graphite & Crimson']);
     expect(DEFAULT_THEME).toBe('gold'); expect(initialState().theme).toBe('gold');
     expect([tok('gold', '--t-bg'), tok('gold', '--t-accent'), tok('gold', '--t-text')]).toEqual(['#080B11', '#F0B90B', '#EAECEF']);
   });

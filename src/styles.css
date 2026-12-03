@@ -245,8 +245,9 @@
 
 /* ===== Outer site (landing/login/register) only — scoped tokens ===== */
 .dl-site {
-  --s-bg: #080B11; --s-surface: #0F1520; --s-border: #1A2230;
-  --s-gold: #F0B90B; --s-gold-hover: #FCD535; --s-text: #EAECEF; --s-muted: #848E9C;
+  /* follows the chosen Profile theme (tokens from themes.ts on <html>); fallbacks = Black & Gold */
+  --s-bg: var(--t-bg, #080B11); --s-surface: var(--t-panel, #0F1520); --s-border: var(--t-border, #1A2230);
+  --s-gold: var(--t-accent, #F0B90B); --s-gold-hover: var(--t-accent-hover, #FCD535); --s-text: var(--t-text, #EAECEF); --s-muted: var(--t-muted, #848E9C); --s-on-gold: var(--t-accent-fg, #080B11);
   --s-up: #0ECB81; --s-down: #F6465D; --s-info: #3B82F6;
   background: var(--s-bg); color: var(--s-text); position: relative; overflow-x: clip;
 }
@@ -260,7 +261,7 @@
 .s-btn:hover:not(:disabled) { transform: translateY(-1px); }
 .s-btn:active:not(:disabled) { transform: translateY(1px) scale(.98); box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
 .s-btn:focus-visible { outline: 2px solid var(--s-gold); outline-offset: 2px; }
-.s-btn-primary { background: var(--s-gold); border-color: var(--s-gold-hover); color: #080B11; }
+.s-btn-primary { background: var(--s-gold); border-color: var(--s-gold-hover); color: var(--s-on-gold); }
 .s-btn-primary:hover:not(:disabled) { background: var(--s-gold-hover); box-shadow: 0 6px 22px -4px color-mix(in oklab, var(--s-gold) 55%, transparent); }
 .s-btn-secondary { background: transparent; border-color: color-mix(in oklab, var(--s-gold) 70%, transparent); color: var(--s-gold); }
 .s-btn-secondary:hover:not(:disabled) { border-color: var(--s-gold-hover); color: var(--s-gold-hover); background: color-mix(in oklab, var(--s-gold) 8%, transparent); box-shadow: 0 6px 22px -6px color-mix(in oklab, var(--s-gold) 45%, transparent); }
@@ -329,7 +330,7 @@
 .lp-in .lp-spin { opacity: 1; transform: perspective(1000px) translateX(0) rotateY(0deg) scale(1); }
 @media (prefers-reduced-motion: reduce) { .lp-spin, .lp-in .lp-spin { opacity: 1; transform: none; transition: none; } }
 @media (prefers-reduced-motion: reduce) { .lp-seq, .lp-enter3d { opacity: 1; transform: none; transition: none; } .lp-frame { transform: none !important; } }
-.lp-play { position: absolute; inset: 0; margin: auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--s-gold); color: #080B11; }
+.lp-play { position: absolute; inset: 0; margin: auto; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--s-gold); color: var(--s-on-gold); }
 .lp-reveal { opacity: 0; transform: translateY(10px); transition: opacity .45s cubic-bezier(.16,1,.3,1), transform .45s cubic-bezier(.16,1,.3,1); }
 .lp-reveal.lp-in, .lp-in .lp-reveal { opacity: 1; transform: none; }
 .lp-link { display: inline-flex; align-items: center; gap: 6px; color: var(--s-gold); font-size: 14px; font-weight: 600; text-underline-offset: 4px; }
@@ -449,10 +450,10 @@ html.lp-smooth { scroll-behavior: smooth; }
 
 /* Landing motion = terminal dropdown motion (ps-in): 8px downward reveal, 200ms ease-out, once. */
 @keyframes lp-rise { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-.lp-rise { animation: lp-rise .2s ease-out both; }
-.lp-seq, .lp-spin, .lp-spin-left, .lp-spin-right, .lp-reveal { opacity: 0; transform: translateY(-8px); transition: opacity .2s ease-out, transform .2s ease-out; transition-delay: var(--d, 0ms); }
+.lp-rise { animation: lp-rise .55s cubic-bezier(.16,1,.3,1) both; }
+.lp-seq, .lp-spin, .lp-spin-left, .lp-spin-right, .lp-reveal { opacity: 0; transform: translateY(-8px); transition: opacity .55s cubic-bezier(.16,1,.3,1), transform .55s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
 .lp-in .lp-seq, .lp-in .lp-spin, .lp-reveal.lp-in, .lp-in .lp-reveal { opacity: 1; transform: none; }
-.lp-in .lp-reveal + .lp-reveal { transition-delay: 45ms; }
+.lp-in .lp-reveal + .lp-reveal { transition-delay: 90ms; }
 .lp-frame, .lp-frame:hover { transform: none; }
 .lp-link svg, .lp-link:hover svg { transform: none; transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -462,6 +463,7 @@ html.lp-smooth { scroll-behavior: smooth; }
 
 /* ===== Landing hero redesign: neutral terminal palette, landing only ===== */
 .lp-site { --s-hero-bg: #000000; --s-hero-panel: #0D0D0D; --s-hero-raised: #1A1A1A; --s-hero-line: #2A2A2A; --s-hero-white: #FFFFFF; --s-hero-sub: #A3A3A3; }
+:root:not([data-theme="gold"]) .lp-site { --s-hero-bg: var(--t-bg); --s-hero-panel: var(--t-panel); --s-hero-raised: var(--t-raised); --s-hero-line: var(--t-border); --s-hero-white: var(--t-text); --s-hero-sub: var(--t-muted); }
 .lp-site::before, .lp-site::after { display: none; }
 .lp-hero { background: var(--s-hero-bg); }
 .lp-hero .lp-grid { background-image: linear-gradient(color-mix(in oklab, var(--s-hero-white) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklab, var(--s-hero-white) 4%, transparent) 1px, transparent 1px); background-size: 48px 48px; }
@@ -482,7 +484,7 @@ html.lp-smooth { scroll-behavior: smooth; }
 .lp-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-hero-line); }
 
 /* ===== Landing hero layout v2: copy / product view / actions / spec points (mobile stacks in that order) ===== */
-.lp-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "view" "actions" "points"; row-gap: 32px; }
+.lp-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "actions" "view" "points"; row-gap: 28px; }
 .lp-area-copy { grid-area: copy; } .lp-area-view { grid-area: view; } .lp-area-actions { grid-area: actions; } .lp-area-points { grid-area: points; }
 @media (min-width: 1024px) {
   .lp-hero-layout { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.3fr); grid-template-rows: auto auto 1fr; grid-template-areas: "copy view" "actions view" "points view"; column-gap: 56px; row-gap: 0; align-items: start; }
@@ -534,3 +536,13 @@ html.lp-smooth { scroll-behavior: smooth; }
 .lp-launch { display: block; padding: 22px; border: 1px solid var(--s-border); border-radius: 10px; background: color-mix(in oklab, var(--s-surface) 94%, transparent); transition: border-color .2s; }
 .lp-launch:hover { border-color: color-mix(in oklab, var(--s-gold) 60%, var(--s-border)); }
 .lp-launch-go { font-size: 14px; font-weight: 600; color: var(--s-gold); }
+
+/* ===== Landing phone layout (positions/spacing only; animations unchanged) ===== */
+@media (max-width: 639px) {
+  .lp-suites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-suite-head { font-size: 10.5px; }
+  .lp-srow { gap: 8px; padding: 7px 10px; }
+  .lp-srow .lp-tcard-sub { display: none; }
+  .lp-area-actions .s-btn { width: 100%; }
+  .lp-user-name { max-width: 6.5rem; }
+}

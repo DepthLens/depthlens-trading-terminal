@@ -46,6 +46,7 @@ import { signOutApp } from '@/lib/session';
 import { useProfile } from '@/hooks/use-profile';
 import { FREE, daysLeft, effectiveStatus, expiringSoon, fmtDate, isPaid, lockTools, planLabel } from '@/lib/membership';
 import { ProfileModal } from '@/components/ProfileModal';
+import { UserAvatar } from '@/components/UserAvatar';
 import { ForexChart } from '@/components/ForexChart';
 import { FX_STORAGE_KEY, FX_WM_KEY, FX_TFS, GOLD, GOLD_NOTE, FX_UNAVAILABLE, isSpotFx, fxTf, fxInitial, restoreForexState, fxQuote } from '@/lib/forex-terminal';
 import { FOREX_PAIRS, POPULAR_FX, marketClosed, normalizePair, priceDigits } from '@/lib/forex-data';
@@ -250,7 +251,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
       <Link to="/" className="flex items-center gap-2 text-lg font-bold text-t-accent"><img src={logo.url} alt="DepthLens logo" className="size-8 shrink-0 rounded-md" />DepthLens</Link>
       <div className="flex flex-wrap items-baseline gap-2 tabular-nums"><span className="text-sm font-semibold">{active.symbol}</span>{isFx?<FxLast symbol={active.symbol} quotes={quotes} specs={listSpecs}/>:<LiveQuote symbol={active.symbol} minutes={active.minutes} spec={activeSpec} bridge={bridge} bookEnabled={Boolean(state.tools['Heatmap'] || state.tools['DOM'])} profileEnabled={Boolean(state.tools['Volume Profile'])} mode={mode} onModeChange={changeMode} onSourceChange={src=>setListSource(src==='bybit'?'bybit':'binance')}/>}<QuoteChange symbol={active.symbol} quotes={quotes}/>{forex&&<ForexBadges isFx={isFx} note={fxNote}/>}</div>
       <div className="ml-auto flex items-center gap-2">{forex&&<ModeSwitch/>}
-        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={`${control} rounded-full border border-t-border`} aria-label="Profile menu" title="Profile"><UserRound/></Button></DropdownMenuTrigger><DropdownMenuContent data-theme={state.theme} align="end" className="border-t-border bg-t-panel text-t-text"><div className="max-w-64 px-2 py-1.5 text-xs text-t-muted">{myPlan}</div><DropdownMenuItem onSelect={()=>setShowProfile(true)} className="focus:bg-t-border focus:text-t-text"><UserRound/>Profile</DropdownMenuItem><DropdownMenuItem onSelect={()=>void signOutApp()} className="focus:bg-t-border focus:text-t-text"><LogOut/>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={`${control} rounded-full border border-t-border`} aria-label="Profile menu" title="Profile">{account?<UserAvatar path={account.avatar_url} name={account.display_name||account.email||"T"} className="size-full text-xs"/>:<UserRound/>}</Button></DropdownMenuTrigger><DropdownMenuContent data-theme={state.theme} align="end" className="border-t-border bg-t-panel text-t-text"><div className="max-w-64 px-2 py-1.5 text-xs text-t-muted">{myPlan}</div><DropdownMenuItem onSelect={()=>setShowProfile(true)} className="focus:bg-t-border focus:text-t-text"><UserRound/>Profile</DropdownMenuItem><DropdownMenuItem onSelect={()=>void signOutApp()} className="focus:bg-t-border focus:text-t-text"><LogOut/>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
 
       </div>
     </header>}
