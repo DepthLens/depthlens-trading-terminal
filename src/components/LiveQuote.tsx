@@ -11,22 +11,15 @@ import { toolDemoEnabled } from '@/lib/tool-demo';
 import { addCvdTrade, addCvdKline } from '@/lib/cvd-store';
 
 const SOURCE_KEY = 'depthlens.source.v1';
-const MODES: { value: SourceMode; label: string }[] = [{ value: 'auto', label: 'Auto' }, { value: 'binance', label: 'Binance' }, { value: 'bybit', label: 'Bybit' }];
 
 export type TradeBridge = { latest: LivePrice | null; receive: ((tick: LivePrice) => void) | null; kline?: ((data: any) => void) | null; heat?: ((tick: LivePrice) => void) | null };
+// The price source is always Auto: both exchanges are compared in the background and the faster one drives the price.
 export function useSourceMode() {
-  const [mode, setMode] = useState<SourceMode | null>(null);
-  useEffect(() => { const saved = localStorage.getItem(SOURCE_KEY); setMode(saved === 'binance' || saved === 'bybit' || saved === 'auto' ? saved : 'auto'); }, []);
-  const changeMode = (next: SourceMode) => { localStorage.setItem(SOURCE_KEY, next); setMode(next); };
-  return [mode, changeMode] as const;
-}
-export function SourceSelect({ mode, onChange, className = 'h-6 rounded border border-t-border bg-t-panel px-1 text-[10px] text-t-text' }: { mode: SourceMode | null; onChange: (next: SourceMode) => void; className?: string }) {
-  return <select aria-label="Price source" value={mode ?? 'auto'} onChange={e => onChange(e.target.value as SourceMode)} className={className}>
-    {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-  </select>;
+  useEffect(() => { localStorage.removeItem(SOURCE_KEY); }, []);
+  return ['auto' as SourceMode, (_next: SourceMode) => {}] as const;
 }
 const SOURCE_NAMES: Record<string, string> = { binance: 'Binance', bybit: 'Bybit', poll: 'Polling' };
-export function LiveQuote({ symbol, minutes, spec, bridge, bookEnabled = false, profileEnabled = false, compact = false, mode: controlledMode, onModeChange, onSourceChange }: { symbol: string; minutes: number; spec: PriceSpec | undefined; bridge: MutableRefObject<TradeBridge>; bookEnabled?: boolean; profileEnabled?: boolean; compact?: boolean; mode?: SourceMode | null; onModeChange?: (next: SourceMode) => void; onSourceChange?: (source: TradeSource | 'poll') => void }) {
+export function LiveQuote({ symbol, minutes, spec, bridge, bookEnabled = false, profileEnabled = false, compact = false, mode: controlledMode, onSourceChange }: { symbol: string; minutes: number; spec: PriceSpec | undefined; bridge: MutableRefObject<TradeBridge>; bookEnabled?: boolean; profileEnabled?: boolean; compact?: boolean; mode?: SourceMode | null; onModeChange?: (next: SourceMode) => void; onSourceChange?: (source: TradeSource | 'poll') => void }) {
   const profileEnabledRef = useRef(profileEnabled); profileEnabledRef.current = profileEnabled;
   const sizeClass = compact ? 'text-sm' : 'text-lg';
   const sizeRef = useRef(sizeClass); sizeRef.current = sizeClass;
@@ -42,9 +35,8 @@ export function LiveQuote({ symbol, minutes, spec, bridge, bookEnabled = false, 
   const [silent, setSilent] = useState(false);
   useEffect(() => { if (status === 'Live') { setSilent(false); return; } const check = () => { const d = priceDiagnostics(sourceRef.current); setSilent(d.state === 'Open' && d.lastTradeAt === null); }; check(); const t = setInterval(check, 1000); return () => clearInterval(t); }, [status]);
   const shown = silent ? `No trades from ${sourceName || 'exchange'} yet` : status;
-  const [ownMode, changeOwnMode] = useSourceMode();
+  const [ownMode] = useSourceMode();
   const mode = controlledMode !== undefined ? controlledMode : ownMode;
-  const changeMode = onModeChange ?? changeOwnMode;
   useEffect(() => { orderBook.setEnabled(bookEnabled); }, [bookEnabled]);
   useEffect(() => {
     if (!mode) return;
@@ -97,6 +89,5 @@ export function LiveQuote({ symbol, minutes, spec, bridge, bookEnabled = false, 
   return <>
     <span ref={priceRef} data-testid="live-price" className={`${sizeClass} font-semibold text-t-text`}>—</span>
     <TooltipProvider delayDuration={0}><Tooltip open={hovered} onOpenChange={setHovered}><TooltipTrigger asChild><span tabIndex={0} role="status" data-testid="price-status" aria-label="Price connection status" className={`flex items-center gap-1 ${compact ? 'shrink-0 text-xs' : 'text-[10px]'} ${status === 'Live' ? 'text-t-up' : status === 'Polling' || silent ? 'text-t-warning' : 'text-t-down'}`}><span aria-hidden="true" className={`${compact ? 'size-2' : 'size-1.5'} rounded-full bg-current`}/>{compact ? (sourceName || shown) : shown}</span></TooltipTrigger><TooltipContent className="border border-t-border bg-t-panel text-t-text"><div ref={diagnosticsRef} data-testid="price-diagnostics" className="whitespace-pre-line"/></TooltipContent></Tooltip></TooltipProvider>
-    {!compact && <SourceSelect mode={mode} onChange={changeMode}/>}
   </>;
 }

@@ -12,7 +12,7 @@ const UP = [14, 203, 129] as const, DOWN = [246, 70, 93] as const, GOLD = [240, 
 const rgba = (c: readonly number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const MUTED = 'rgba(132,142,156,1)', GRID = 'rgba(234,236,239,0.045)', LINE = 'rgba(234,236,239,0.09)';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-const CANDLE_MS = 3200, TICK_MS = 120, TICKS_PER = Math.round(CANDLE_MS / TICK_MS), KEEP = 140;
+const CANDLE_MS = 6500, TICK_MS = 240, TICKS_PER = Math.round(CANDLE_MS / TICK_MS), KEEP = 140;
 const fmt = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const niceStep = (raw: number) => { const p = 10 ** Math.floor(Math.log10(raw)), f = raw / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
 const hash = (k: number) => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -189,7 +189,7 @@ export function Hero3DVisual({ className = '' }: { className?: string }) {
       const live = cs[cs.length - 1]!;
       while (tickAcc >= TICK_MS) { tickAcc -= TICK_MS; tick(live); }
       if (now - start >= CANDLE_MS) { start = now; cs.push(fresh(live.t + 1)); if (cs.length > KEEP) cs.shift(); scroll = 1; }
-      scroll = Math.max(0, scroll - dt / 380);
+      scroll = Math.max(0, scroll - dt / 700);
       rx += (trx - rx) * 0.08; ry += (try_ - ry) * 0.08;
       const ix = 0, iy = 0; // no idle drift: landing motion matches terminal
       card.style.setProperty('--tx', `${(rx + ix).toFixed(2)}deg`); card.style.setProperty('--ty', `${(ry + iy).toFixed(2)}deg`);

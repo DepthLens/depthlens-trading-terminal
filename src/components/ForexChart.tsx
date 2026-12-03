@@ -8,6 +8,8 @@ import { openForexPair, syncForex } from '@/lib/forex.functions';
 import { toColor } from '@/components/PopoutChart';
 import { DrawingTools } from '@/components/DrawingTools';
 import type { ProfileChart } from '@/components/VolumeProfile';
+import { Button } from '@/components/ui/button';
+import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 
 const TF_MINUTES: Record<ForexTf, number> = { '1h': 60, '4h': 240, '1d': 1440, '1w': 10080, '1M': 43200 };
 
@@ -72,6 +74,14 @@ export function ForexChart({ pair, tf, theme, onNote, mobile = false }: { pair: 
   }, [bars, pair, theme]);
 
   const digits = priceDigits(pair);
+  const zoom = (factor: number) => {
+    const scale = chart.current?.chart.timeScale(), range = scale?.getVisibleLogicalRange();
+    if (!scale || !range) return;
+    const width = Math.max(10, Math.min(2000, (range.to - range.from) * factor)), mid = (range.to + range.from) / 2;
+    scale.setVisibleLogicalRange({ from: mid - width / 2, to: mid + width / 2 });
+  };
+  const reset = () => { const c = chart.current?.chart; if (!c) return; c.timeScale().applyOptions({ barSpacing: 6, rightOffset: 6 }); c.priceScale('right').applyOptions({ autoScale: true }); c.timeScale().scrollToRealTime(); };
+  const dockBtn = mobile ? 'size-10 text-t-text hover:bg-t-border' : 'text-t-text hover:bg-t-border';
   return <div className="absolute inset-0 flex">
     <DrawingTools chartRef={drawApi} hostRef={host} symbol={`fx-${pair}`} minutes={TF_MINUTES[tf]} spec={{ precision: digits, minMove: 1 / 10 ** digits }} mobile={mobile} revision={revision} />
     <div className="relative min-w-0 flex-1">
@@ -81,6 +91,11 @@ export function ForexChart({ pair, tf, theme, onNote, mobile = false }: { pair: 
     {phase === 'ready' && !opening && !bars.length && <div className="absolute inset-0 grid place-items-center text-sm text-t-muted">No candles saved for {pair} yet.</div>}
     {phase === 'error' && <div className="absolute inset-0 grid place-items-center text-sm text-t-muted"><div className="text-center">Could not load forex candles.<button type="button" onClick={() => setTick(t => t + 1)} className="ml-2 rounded bg-t-accent px-3 py-1 font-semibold text-t-accent-fg">Retry</button></div></div>}
     <span className="pointer-events-none absolute bottom-8 left-2 text-[10px] text-t-muted">Forex data delayed, volume = tick volume</span>
+    {bars.length > 0 && <div data-testid="chart-dock" className={`absolute left-[calc((100%-64px)/2)] z-10 flex -translate-x-1/2 gap-1 rounded-md border border-t-border ${mobile ? 'bottom-9 bg-t-panel/90 p-0.5' : 'bottom-12 bg-t-panel/95 p-1'}`}>
+      <Button variant="ghost" size="icon" className={dockBtn} aria-label="Zoom In" title="Zoom In" onClick={() => zoom(0.75)}><ZoomIn /></Button>
+      <Button variant="ghost" size="icon" className={dockBtn} aria-label="Zoom Out" title="Zoom Out" onClick={() => zoom(1.3333)}><ZoomOut /></Button>
+      <Button variant="ghost" size="icon" className={dockBtn} aria-label="Reload" title="Reload — latest candle and default zoom" onClick={reset}><RotateCcw /></Button>
+    </div>}
     </div>
   </div>;
 }

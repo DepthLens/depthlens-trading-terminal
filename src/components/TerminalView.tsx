@@ -27,7 +27,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { THEME_PRESETS, DEFAULT_THEME, applyTheme } from '@/lib/themes';
 import { initialState, restoreState, withToolParam, openPair, closePair, validMinutes, STORAGE_KEY, TOOLS, THEMES, THEME_LABELS } from '@/lib/terminal-state';
 import { marketStream } from '@/lib/market-stream';
-import { LiveQuote, SourceSelect, useSourceMode, type TradeBridge } from '@/components/LiveQuote';
+import { LiveQuote, useSourceMode, type TradeBridge } from '@/components/LiveQuote';
 import { useTerminalMobile } from '@/hooks/use-terminal-mobile';
 import { bybitListQuotes } from '@/lib/market-data';
 import { QuoteChange } from '@/components/MarketList';
@@ -182,7 +182,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   // Landing-page rise animation whenever the chart first shows, the pair changes or a tool is switched on/off.
   const chartRevealRef=useRef<HTMLDivElement>(null);
   const onToolsKey=Object.keys(state.tools).filter(k=>state.tools[k]).sort().join('|');
-  useEffect(()=>{const el=chartRevealRef.current;if(!restored||!el||typeof el.animate!=='function')return;const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;const a=el.animate(reduce?[{opacity:0},{opacity:1}]:[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:reduce?300:600,easing:'cubic-bezier(.2,.7,.2,1)'});return()=>a.cancel();},[restored,active.symbol,onToolsKey]);
+  useEffect(()=>{const el=chartRevealRef.current;if(!restored||!el||typeof el.animate!=='function')return;const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;const a=el.animate(reduce?[{opacity:0},{opacity:1}]:[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:reduce?300:650,easing:'cubic-bezier(.2,.7,.2,1)'});return()=>a.cancel();},[restored,active.symbol,onToolsKey]);
   const minimized=(id:WinId)=>Boolean(wm.wins[id]?.min);
   const closeWindow=(id:WinId)=>{setWm(s=>closeWin(s,id));if(id==='Book debug')setShowBookDebug(false);else if(id==='Whale feed')changeWhaleSettings({...whaleSettings,feed:false});else setState(s=>({...s,tools:closeTool(s.tools,id)}));};
   const windows:WinContent[]=restored&&activeSpec&&!isFx?[
@@ -242,7 +242,6 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
       <Link to="/" aria-label="DepthLens home" className="flex size-10 items-center justify-center"><img src={logo.url} alt="DepthLens logo" className="size-7 shrink-0 rounded-md" /></Link>
       <div className="flex min-w-0 items-center overflow-hidden tabular-nums"><div className="flex min-w-0 flex-col leading-tight"><span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-[11px] font-bold">{active.symbol}</span><span className="shrink-0 rounded border border-t-border px-1 text-[9px] font-semibold uppercase text-t-muted">{isFx?'FX':listSource==='bybit'?'Bybit':'Binance'}</span><ChevronDown className="size-3 shrink-0 text-t-muted"/></span><div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold">{isFx?<FxLast symbol={active.symbol} quotes={quotes} specs={listSpecs}/>:<LiveQuote symbol={active.symbol} minutes={active.minutes} spec={activeSpec} bridge={bridge} bookEnabled={Boolean(state.tools['Heatmap'] || state.tools['DOM'])} profileEnabled={Boolean(state.tools['Volume Profile'])} mode={mode} onModeChange={changeMode} onSourceChange={src=>setListSource(src==='bybit'?'bybit':'binance')} compact/>}<span className="text-xs font-semibold"><QuoteChange symbol={active.symbol} quotes={quotes}/></span></div></div></div>
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={`size-11 ${control}`} aria-label="More" title="More"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent data-theme={state.theme} data-mobile="" align="end" className="w-64 border-t-border bg-t-panel p-1 text-sm text-t-text">
-        <div className="flex min-h-11 items-center justify-between gap-2 px-2" onKeyDown={e=>e.stopPropagation()}><span className="text-t-muted">Price source</span><SourceSelect mode={mode} onChange={changeMode} className="h-10 rounded border border-t-border bg-t-bg px-2 text-sm text-t-text"/></div>
         <div className="max-w-64 px-2 py-1.5 text-xs text-t-muted">{myPlan}</div><DropdownMenuItem onSelect={()=>setShowProfile(true)} className="min-h-11 focus:bg-t-border focus:text-t-text"><UserRound/>Profile & subscriptions</DropdownMenuItem>
         <DropdownMenuItem asChild className="min-h-11 focus:bg-t-border focus:text-t-text"><Link to={forex?'/terminal':'/forex'}><ArrowLeftRight/>{forex?'Switch to Futures':'Switch to Forex'}</Link></DropdownMenuItem>
         <DropdownMenuItem onSelect={()=>void signOutApp()} className="min-h-11 text-t-down focus:bg-t-border focus:text-t-down"><LogOut/>Sign out</DropdownMenuItem>

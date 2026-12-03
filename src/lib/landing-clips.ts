@@ -25,7 +25,7 @@ type C = CanvasRenderingContext2D;
 export type MBar = { time: number; open: number; high: number; low: number; close: number; volume: number; takerBuy: number };
 
 export const L = 64;            // bars in one loop (series is periodic so the loop is seamless)
-export const STEP = 1.9;        // seconds per bar (calm, readable pace)
+export const STEP = 3.2;        // seconds per bar (calm, readable pace)
 export const LOOP = L * STEP;   // ~2 min
 export const INTRO = 2.6;       // seconds of one-time build-up when a preview starts
 const N = 44;                   // visible bars

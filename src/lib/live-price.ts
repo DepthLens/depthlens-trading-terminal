@@ -55,7 +55,7 @@ export function priceDiagnostics(source: TradeSource | 'poll') {
 if (typeof window !== 'undefined') (window as any).depthLensStats = () => ({ binance: sourceStats('binance'), bybit: sourceStats('bybit'), offsets: { ...offsets } });
 
 const BYBIT_INTERVAL: Record<string, string> = { '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1h': '60', '4h': '240', '1d': 'D' };
-export const COMPARE_MS = 5000, RECHECK_MS = 600000;
+export const COMPARE_MS = 5000, RECHECK_MS = 60000;
 
 // One session owns the trade sockets. Live price comes only from trades; klines are forwarded for closed-candle correction.
 export function livePriceStream(symbol: string, onPrice: (tick: LivePrice) => void, onStatus: (status: PriceStatus) => void, interval = '1m', onKline?: (data: any) => void, onSource?: (source: TradeSource | 'poll') => void, mode: SourceMode = 'binance') {
