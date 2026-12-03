@@ -37,5 +37,5 @@
 - Forex terminal reuses TerminalView (forex prop) with its own storage keys; forex-terminal.ts owns pair kinds/tabs. XAUUSDT uses the normal Binance tools; spot pairs show ForexChart (forex_candles) and an honest unavailable card, never fake data.
 - Heatmap time navigation builds a time-linear grid via browser-safe `buildNavColumns` from the live buffer plus fixed-size recorded pages (`loadRecordedPage`, cached, failures never cached); empty slots stay blank so missing history is never invented.
 
-- Outer-site tokens (--s-*) alias the active theme's --t-* tokens so one saved Profile theme recolours every page; only the gold preset keeps the fixed neutral hero palette.
-- Profile pictures: private `avatars` bucket at <userId>/..., path in profiles.avatar_url, shown via short-lived signed URLs (workspace blocks public buckets).
+- --s-* site tokens alias the theme's --t-* so one saved theme recolours all pages.
+- Avatars: private `avatars` bucket, path in profiles.avatar_url, signed URLs.
