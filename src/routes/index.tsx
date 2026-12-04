@@ -37,7 +37,6 @@ const TOOL_SECTIONS: ToolInfo[] = [
   { kind: "profile", tool: "Volume Profile", name: "Volume Profile", title: "Where volume actually traded", text: "A price histogram for the visible range with key levels marked.", bullets: ["Point of control line", "Value area high and low", "Tick-aligned rows", "Updates with live trades"] },
   { kind: "whales", tool: "Whale Trades", name: "Whale Trades", title: "Spot the big players", text: "Large trades circled on the chart, sized by their USDT value.", bullets: ["Auto or custom USDT threshold", "Bursts merged into one circle", "Live whale feed", "24 hours of saved history"] },
   { kind: "liquidations", tool: "Liquidations", name: "Liquidations", title: "Watch forced exits", text: "Long and short liquidations per candle, with bubbles on price.", bullets: ["Binance and Bybit liquidation feeds", "Long vs short histogram", "Merged bubbles at the price", "24 hours kept in your browser"] },
-  { kind: "pressure", tool: "Price Pressure", name: "Price Pressure", title: "Control & Attack at a glance", text: "Plain-language strips tell you who is in control and who is attacking.", bullets: ["Buyers / sellers in control", "Buyers / sellers attacking", "Pressure panes per candle", "Opens in its own window"] },
   { kind: "radar", tool: "Flow Radar", name: "Flow Radar", title: "Setups found for you", text: "Flow Radar scans taker flow and marks setups right on the candles.", bullets: ["Setup A / B markers", "Short-timeframe patterns", "Higher-timeframe marks", "Outcome scoreboard"] },
 ];
 
@@ -47,7 +46,7 @@ const SUITES: { id: string; code: string; name: string; text: string; kinds: str
   { id: "liquidity", code: "A", name: "Resting liquidity", text: "Where orders wait in the book, and how they move as price approaches.", kinds: ["heatmap", "dom"] },
   { id: "aggression", code: "B", name: "Intra-bar aggression", text: "Who traded at each price inside the candle, and where volume settled.", kinds: ["footprint", "cvd", "profile"] },
   { id: "flow", code: "C", name: "Large & forced flow", text: "Big prints and liquidations marked where they happened.", kinds: ["whales", "liquidations"] },
-  { id: "tactics", code: "D", name: "Pressure & setups", text: "Plain-language reads of control, attack and recurring setups.", kinds: ["pressure", "radar"] },
+  { id: "tactics", code: "D", name: "Pressure & setups", text: "Plain-language reads of control, attack and recurring setups.", kinds: ["radar"] },
 ];
 
 const HERO_POINTS: [string, string][] = [["Feeds", "Binance · Bybit"], ["Data", "Live trades & order book"], ["Setup", "Runs in your browser"]];
@@ -110,7 +109,7 @@ function Landing() {
               <Hero3DVisual className="h-[300px] w-full sm:h-[420px] lg:h-[500px]" />
             </div>
             <div className="lp-rise lp-area-actions" style={{ animationDelay: ".15s" }}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="lp-hero-ctas flex flex-col gap-3 sm:flex-row sm:items-center">
                 <button type="button" onClick={() => open(null)} className="s-btn s-btn-primary px-7 py-3 text-base">Open Terminal</button>
                 <a href="#tools" className="s-btn lp-btn-quiet px-6 py-3 text-base">Explore the tools</a>
               </div>

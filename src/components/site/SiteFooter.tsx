@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { Mail, Headset } from "lucide-react";
-import { parsePopoutQuery } from "@/lib/popout";
 
 export const CONTACT_EMAIL = "depthlens.coy@gmail.com";
 export const WHATSAPP_DISPLAY = "+92 319 5066209";
@@ -19,7 +18,7 @@ const linkCls = "s-muted text-sm transition-colors hover:text-[var(--s-gold)]";
 export function SiteFooter({ logoUrl, onOpenTool }: { logoUrl: string; onOpenTool: (tool: string | null) => void }) {
   return (
     <footer className="relative z-10 border-t border-[var(--s-border)] bg-[var(--s-surface)]">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.15fr_1.45fr_0.85fr_0.75fr_0.7fr] lg:gap-8">
+      <div className="site-foot-grid mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.15fr_1.45fr_0.85fr_0.75fr_0.7fr] lg:gap-8">
         <div>
           <div className="flex items-center gap-3">
             <span className="s-logo rounded-lg"><img src={logoUrl} alt="DepthLens logo" className="size-9 rounded-lg" /></span>
@@ -47,7 +46,7 @@ export function SiteFooter({ logoUrl, onOpenTool }: { logoUrl: string; onOpenToo
               </a>
             </li>
           </ul>
-          <p className="s-muted mt-4 inline-flex items-center gap-2 text-xs"><Headset className="size-3.5 text-[var(--s-gold)]" />Desk support · Available 24/7</p>
+          <p className="site-foot-desk s-muted mt-4 inline-flex items-center gap-2 text-xs"><Headset className="size-3.5 text-[var(--s-gold)]" />Desk support · Available 24/7</p>
         </div>
 
         <nav aria-label="Terminals">
@@ -55,7 +54,6 @@ export function SiteFooter({ logoUrl, onOpenTool }: { logoUrl: string; onOpenToo
           <ul className="mt-4 space-y-2.5">
             <li><Link to="/terminal" className={linkCls}>Crypto Futures Terminal</Link></li>
             <li><Link to="/forex" className={linkCls}>Forex Terminal</Link></li>
-            <li><Link to="/pressure" search={parsePopoutQuery({})} className={linkCls}>Price Pressure</Link></li>
           </ul>
         </nav>
 
