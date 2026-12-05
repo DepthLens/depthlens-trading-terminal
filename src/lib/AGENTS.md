@@ -17,3 +17,4 @@
 - Drawing toolbar upgrade: tool groups/favourites/magnet mode/keep-mode live in saved DrawPrefs (localStorage, old boolean magnet migrates to strong); undo/redo is the in-memory DrawHistory of whole lists per chart. Drawings stay browser-only per the terminal-settings rule, so no cloud sync table.
 
 - Avatars: private `avatars` bucket, path in profiles.avatar_url, signed URLs.
+- Price chart scroll-back paging rules (request planning, start-of-history, merge) live in browser-safe chart-data.ts; PriceChart keeps `bars` as a mirror of the series and prepends via setData (lightweight-charts keeps the same candles in view), so the live candle and overlays are untouched.
