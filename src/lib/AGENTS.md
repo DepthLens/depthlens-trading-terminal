@@ -18,3 +18,5 @@
 
 - Avatars: private `avatars` bucket, path in profiles.avatar_url, signed URLs.
 - Price chart scroll-back paging rules (request planning, start-of-history, merge) live in browser-safe chart-data.ts; PriceChart keeps `bars` as a mirror of the series and prepends via setData (lightweight-charts keeps the same candles in view), so the live candle and overlays are untouched.
+
+- CVD exchange history has no total page cap; loadBinanceCvd fetches at most CVD_PAGES_PER_CALL pages per call so viewport-driven paging stays bounded and far zoom-outs fill in over successive calls.

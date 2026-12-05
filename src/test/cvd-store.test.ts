@@ -15,14 +15,14 @@ it('Bybit processes every Buy and Sell and deduplicates recent/live execution id
   expect(cvdData('bybit','TESTUSDT',1).bars.reduce((s,b)=>s+b.quote,0)).toBe(200);
   expect(cvdData('bybit','TESTUSDT',1).bars.reduce((s,b)=>s+b.coin,0)).toBe(2);
 });
-it('Binance visible paging never exceeds six cached 1500-candle requests',async()=>{
+it('Binance visible paging fetches at most six 1500-candle pages per call and keeps going on the next call',async()=>{
   const fetcher=vi.fn().mockImplementation(async(url:string)=>{
     const end=Number(new URL(url).searchParams.get('endTime')??900000000);
     return {ok:true,json:async()=>Array.from({length:1500},(_,i)=>[end-(1499-i)*60000,0,0,0,0,1,0,100,0,.7,70])};
   });vi.stubGlobal('fetch',fetcher);
   const {loadBinanceCvd}=await import('@/lib/cvd-store');
   await loadBinanceCvd('TESTUSDT',1,-Infinity);await loadBinanceCvd('TESTUSDT',1,-Infinity);
-  expect(fetcher).toHaveBeenCalledTimes(6);
+  expect(fetcher).toHaveBeenCalledTimes(12);
   for(const [url]of fetcher.mock.calls)expect(new URL(url).searchParams.get('limit')).toBe('1500');
 });
 it('Custom candles aggregate exact one-minute deltas',async()=>{

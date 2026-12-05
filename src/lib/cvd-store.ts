@@ -12,18 +12,20 @@ function entry(symbol: string, minutes: number) {
   if (!e) { e = { bars: new Map(), pages: 0, exhausted: false, pending: null, error: '', pauseUntil: 0, revision: new Map(), earliest: Infinity }; binance.set(key, e); }
   return e;
 }
-// Six successful/attempted pages maximum per pair/native interval, shared across toggles.
+// History has no total cap; each call fetches at most CVD_PAGES_PER_CALL pages so a far zoom-out pages in gradually as the view keeps asking.
+export const CVD_PAGES_PER_CALL = 6;
 export async function loadBinanceCvd(symbol: string, minutes: number, from = Date.now(), to?: number): Promise<void> {
   const e = entry(symbol, minutes);
   if (e.pending) { await e.pending; if (e.pages < CVD_PAGE_LIMIT && !e.exhausted && e.earliest > from) return loadBinanceCvd(symbol, minutes, from, to); return; }
   if (e.pauseUntil > Date.now()) return;
   const run = async () => {
-    while (e.pages < CVD_PAGE_LIMIT && !e.exhausted) {
+    let fetched = 0;
+    while (e.pages < CVD_PAGE_LIMIT && !e.exhausted && fetched < CVD_PAGES_PER_CALL) {
       const earliest = e.earliest;
       if (earliest <= from) break;
       const end = Number.isFinite(earliest) ? earliest - 1 : to;
       const revisions = new Map(e.revision);
-      e.pages++;
+      e.pages++; fetched++;
       try {
         const response = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${cvdInterval(minutes)}&limit=${CVD_PAGE_SIZE}${end === undefined ? '' : `&endTime=${Math.floor(end)}`}`);
         if (!response.ok) { if (response.status === 429 || response.status === 418) e.pauseUntil = Date.now() + 60000; throw new Error(`CVD history unavailable (${response.status})`); }
