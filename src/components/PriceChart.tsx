@@ -3,7 +3,7 @@ import { createChart, CandlestickSeries, CrosshairMode, LineStyle, type IChartAp
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toolDemoEnabled, demoBars } from '@/lib/tool-demo';
-import { aggregate, applyLivePrice, NATIVE, type Bar } from '@/lib/chart-data';
+import { aggregate, applyLivePrice, NATIVE, historyRequestUrl, mergeOlderBars, olderHistoryRequest, reachedHistoryStart, upsertBar, type Bar } from '@/lib/chart-data';
 import { formatPrice, type PriceSpec } from '@/lib/market-data';
 export { aggregate } from '@/lib/chart-data';
 import type { TradeBridge } from '@/components/LiveQuote';
@@ -43,6 +43,7 @@ export function PriceChart({ symbol, minutes, theme, priceFormat, bridge, mobile
   const legendRef = useRef<HTMLElement>(null);
   const [status, setStatus] = useState('Connecting');
   const [chartRevision, setChartRevision] = useState(0);
+  const [historyNote, setHistoryNote] = useState<'loading'|'start'|'error'|null>(null);
   const timerRef = useRef<CandleTimerPrimitive | null>(null);
   const sourceRef = useRef(source); sourceRef.current = source;
   const timerEnabledRef = useRef(candleTimer); timerEnabledRef.current = candleTimer;
@@ -77,6 +78,14 @@ export function PriceChart({ symbol, minutes, theme, priceFormat, bridge, mobile
     const renderedTimes = new Set<number>();
     let latest: Bar | undefined;
     let historyRetry: ReturnType<typeof setTimeout> | undefined;
+    // Scroll-back paging state: one request at a time, stops for good once the exchange has nothing older.
+    let hasMore = true, loadingOlder = false, olderRetryAt = 0, note: 'loading'|'start'|'error'|null = null;
+    let noteTimer: ReturnType<typeof setTimeout> | undefined, olderRetry: ReturnType<typeof setTimeout> | undefined;
+    const showNote = (next: typeof note, hideAfter = 0) => {
+      clearTimeout(noteTimer); note = next; setHistoryNote(next);
+      if (hideAfter) noteTimer = setTimeout(() => { note = null; setHistoryNote(null); }, hideAfter);
+    };
+    setHistoryNote(null);
     const abort = new AbortController();
     const interval = NATIVE[minutes] ?? '1m';
     let pendingTrades: {time: number; price: number}[] = [];
@@ -97,6 +106,7 @@ export function PriceChart({ symbol, minutes, theme, priceFormat, bridge, mobile
       const time = (latest.time / 1000) as UTCTimestamp;
       candles.update({ ...latest,time });
       renderedTimes.add(latest.time);
+      upsertBar(bars, latest);
       candles.applyOptions({priceLineColor:latest.close>=latest.open?up:down});
       timerRef.current?.setPrice(latest.close, latest.close >= latest.open);
       el.dataset['lastClose'] = formatPrice(latest.close, priceFormat);
@@ -130,19 +140,20 @@ export function PriceChart({ symbol, minutes, theme, priceFormat, bridge, mobile
       if (b.time > latest.time) return;
       if (b.time < latest.time && !renderedTimes.has(b.time)) return;
       candles.update({ ...b, time: (b.time / 1000) as UTCTimestamp }, b.time < latest.time);
+      upsertBar(bars, b);
       if (b.time === latest.time) { latest = b; schedule(); }
     };
     bridge.current.kline = handle;
     const load = async () => {
       try {
-        if(toolDemoEnabled()){bars=demoBars(symbol==='ETHUSDT'?3000:symbol==='DOGEUSDT'?.15:68000,priceFormat.minMove,minutes);latest=bars.at(-1);candles.setData(bars.map(b=>({...b,time:b.time/1000 as UTCTimestamp})));ready=true;flush();chart.timeScale().scrollToRealTime();setStatus('Demo');return;}
+        if(toolDemoEnabled()){hasMore=false;bars=demoBars(symbol==='ETHUSDT'?3000:symbol==='DOGEUSDT'?.15:68000,priceFormat.minMove,minutes);latest=bars.at(-1);candles.setData(bars.map(b=>({...b,time:b.time/1000 as UTCTimestamp})));ready=true;flush();chart.timeScale().scrollToRealTime();setStatus('Demo');return;}
         const response=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${NATIVE[minutes]?1000:1500}`,{signal:abort.signal});
         if (!response.ok) throw new Error('History unavailable');
         const data=await response.json();
         if (!Array.isArray(data) || !data.length) throw new Error('History unavailable');
         if (stopped) return;
         rawBars=data.map(k=>({time:Number(k[0]),open:Number(k[1]),high:Number(k[2]),low:Number(k[3]),close:Number(k[4])}));
-        bars=NATIVE[minutes]?rawBars:aggregate(rawBars,minutes);
+        bars=NATIVE[minutes]?rawBars.slice():aggregate(rawBars,minutes);
         latest=bars.at(-1);
         candles.setData(bars.map(b=>({...b,time:(b.time/1000) as UTCTimestamp})));
         for (const bar of bars) renderedTimes.add(bar.time);
@@ -153,13 +164,65 @@ export function PriceChart({ symbol, minutes, theme, priceFormat, bridge, mobile
         flush();
         chart.timeScale().scrollToRealTime();
         setStatus('Chart ready');
+        checkEdge();
       } catch {
         if (stopped) return;
         setStatus('History unavailable · retrying'); historyRetry=setTimeout(load,5000);
       }
     };
+    const EDGE_BARS = 30;
+    const loadOlder = async () => {
+      if (stopped || !ready || !hasMore || loadingOlder || Date.now() < olderRetryAt || toolDemoEnabled()) return;
+      const oldest = (NATIVE[minutes] ? bars[0] : rawBars[0])?.time;
+      if (oldest === undefined) return;
+      const req = olderHistoryRequest(oldest, minutes);
+      loadingOlder = true; showNote('loading');
+      try {
+        const response = await fetch(historyRequestUrl(symbol, req), { signal: abort.signal });
+        if (!response.ok) throw new Error('History unavailable');
+        const data: unknown = await response.json();
+        if (!Array.isArray(data)) throw new Error('History unavailable');
+        if (stopped) return;
+        const older: Bar[] = data.map(k => ({ time: Number(k[0]), open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]) })).filter(b => Number.isFinite(b.time) && Number.isFinite(b.close) && b.time < oldest);
+        if (reachedHistoryStart(req, data.length)) hasMore = false;
+        const first = bars[0];
+        if (older.length && first) {
+          let prefix: Bar[], changed = false;
+          if (NATIVE[minutes]) prefix = mergeOlderBars(older, []);
+          else {
+            rawBars = mergeOlderBars(older, rawBars);
+            const full = aggregate(rawBars, minutes);
+            prefix = full.filter(b => b.time < first.time);
+            // The oldest custom candle may have been partial; older raw bars complete it (never the live candle).
+            const boundary = full.find(b => b.time === first.time);
+            if (boundary && latest && first.time < latest.time) { bars[0] = boundary; changed = true; }
+          }
+          if (prefix.length || changed) {
+            bars = prefix.concat(bars);
+            for (const b of prefix) renderedTimes.add(b.time);
+            // The chart keeps the same candles in view when bars are added on the left, so no jump.
+            candles.setData(bars.map(b => ({ ...b, time: (b.time / 1000) as UTCTimestamp })));
+          }
+        }
+        if (hasMore) showNote(null); else showNote('start', 4000);
+      } catch {
+        if (stopped) return;
+        olderRetryAt = Date.now() + 10000; showNote('error', 4000);
+        clearTimeout(olderRetry); olderRetry = setTimeout(checkEdge, 10000);
+      } finally { loadingOlder = false; }
+      if (!stopped && hasMore) checkEdge();
+    };
+    // Requests happen only when the view reaches the oldest loaded candles.
+    function checkEdge() {
+      if (stopped || !ready) return;
+      const range = chart.timeScale().getVisibleLogicalRange();
+      if (!range || range.from >= EDGE_BARS) return;
+      if (hasMore) void loadOlder();
+      else if (note !== 'start' && !toolDemoEnabled()) showNote('start', 4000);
+    }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(checkEdge);
     void load();
-    return () => { spacingRef.current=chart.timeScale().options().barSpacing;stopped=true;api.disposed=true;timerRef.current?.detached();timerRef.current=null;const debugWindow=window as Window & { checkOverlayStability?: typeof selfCheck };if(debugWindow.checkOverlayStability===selfCheck)delete debugWindow.checkOverlayStability;abort.abort();clearTimeout(historyRetry);cancelAnimationFrame(frame);if(bridge.current.receive===receive)bridge.current.receive=null;if(bridge.current.kline===handle)bridge.current.kline=null;chartRef.current=null;profileChartRef.current=null;if(apiOut&&apiOut.current===api)apiOut.current=null;chart.remove(); };
+    return () => { spacingRef.current=chart.timeScale().options().barSpacing;stopped=true;api.disposed=true;timerRef.current?.detached();timerRef.current=null;const debugWindow=window as Window & { checkOverlayStability?: typeof selfCheck };if(debugWindow.checkOverlayStability===selfCheck)delete debugWindow.checkOverlayStability;abort.abort();clearTimeout(historyRetry);clearTimeout(noteTimer);clearTimeout(olderRetry);chart.timeScale().unsubscribeVisibleLogicalRangeChange(checkEdge);cancelAnimationFrame(frame);if(bridge.current.receive===receive)bridge.current.receive=null;if(bridge.current.kline===handle)bridge.current.kline=null;chartRef.current=null;profileChartRef.current=null;if(apiOut&&apiOut.current===api)apiOut.current=null;chart.remove(); };
   },[symbol,minutes,theme,priceFormat.precision,priceFormat.minMove,bridge]);
 
   const zoom = (factor: number) => {
@@ -187,6 +250,7 @@ export function PriceChart({ symbol, minutes, theme, priceFormat, bridge, mobile
       ? <button type="button" ref={legendRef as any} onClick={()=>setLegendOpen(o=>!o)} aria-expanded={legendOpen} aria-label="OHLC legend, tap to expand or collapse" className="terminal-tabs absolute left-1.5 top-1.5 z-10 flex max-w-[calc(100%-var(--axis-w,64px)-56px)] items-center gap-x-2 overflow-x-auto whitespace-nowrap min-h-10 rounded bg-t-panel/60 px-2 text-xs tabular-nums" data-testid="ohlc-legend">{legendItems}</button>
       : <div ref={legendRef as any} className="pointer-events-none z-10 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs tabular-nums" data-testid="ohlc-legend">{legendItems}</div>}
     {toolDemoEnabled()&&<span className="demo-watermark">DEMO DATA</span>}
+    {historyNote&&<span role="status" data-testid="history-note" className={`pointer-events-none absolute z-10 rounded border border-t-border bg-t-panel/90 px-2 py-1 text-[11px] text-t-muted ${mobile?'left-1.5 top-14':'left-3 top-10'}`}>{historyNote==='loading'?'Loading older candles…':historyNote==='start'?'Start of available history reached':'Couldn’t load older candles · retrying'}</span>}
     <div ref={ref} className="min-h-0 w-full flex-1" aria-label={`${symbol} ${minutes} minute candlestick chart`} />
     {pressure&&pressureSettings&&onPressureChange&&<PricePressure chartRef={profileChartRef} hostRef={ref} symbol={symbol} minutes={minutes} settings={pressureSettings} onChange={onPressureChange} mobile={mobile} revision={chartRevision} cvd={cvd}/>}
     {whales&&whaleSettings&&<WhaleTrades chartRef={profileChartRef} hostRef={ref} source={source} symbol={symbol} spec={priceFormat} settings={whaleSettings} mobile={mobile} minutes={minutes} revision={chartRevision} feedHost={whaleFeedHost}/>}

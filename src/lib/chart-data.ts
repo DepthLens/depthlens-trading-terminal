@@ -21,3 +21,46 @@ export function applyTrade(bar: Bar | undefined, time: number, price: number, mi
 export function applyLivePrice(bar: Bar, time: number, price: number, minutes: number): Bar {
   return applyTrade(bar, Math.max(bar.time, time), price, minutes);
 }
+
+// Scroll-back history: older pages come from Binance klines with endTime, never from sockets.
+const MINUTE_MS = 60000;
+const NATIVE_DESC = [1440, 240, 60, 30, 15, 5, 1];
+/** Largest native interval that divides the timeframe, so custom timeframes page back in coarse, aligned bars. */
+export function historyBase(minutes: number): number {
+  return NATIVE[minutes] ? minutes : NATIVE_DESC.find(n => minutes % n === 0) ?? 1;
+}
+export type HistoryRequest = { interval: string; endTime: number; limit: number; aligning: boolean; startTime?: number };
+/** Next older page before the oldest loaded raw bar; an unaligned edge is first filled with 1m bars up to the base boundary. */
+export function olderHistoryRequest(oldest: number, minutes: number): HistoryRequest {
+  const base = historyBase(minutes), baseMs = base * MINUTE_MS;
+  if (oldest % baseMs !== 0) return { interval: '1m', startTime: Math.floor(oldest / baseMs) * baseMs, endTime: oldest - 1, limit: 1500, aligning: true };
+  return { interval: NATIVE[base] ?? '1m', endTime: oldest - 1, limit: NATIVE[minutes] ? 1000 : 1500, aligning: false };
+}
+export function historyRequestUrl(symbol: string, req: HistoryRequest): string {
+  const start = req.startTime === undefined ? '' : `&startTime=${req.startTime}`;
+  return `https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${req.interval}&limit=${req.limit}${start}&endTime=${req.endTime}`;
+}
+/** The exchange has nothing older: an aligning fill found no bars, or a page came back short. */
+export function reachedHistoryStart(req: HistoryRequest, received: number): boolean {
+  return req.aligning ? received === 0 : received < req.limit;
+}
+/** Older bars strictly before the current first bar, sorted and de-duplicated, then the current bars unchanged. */
+export function mergeOlderBars(older: Bar[], current: Bar[]): Bar[] {
+  const first = current[0]?.time ?? Infinity;
+  const kept = older.filter(b => b.time < first).sort((a, b) => a.time - b.time);
+  const out: Bar[] = [];
+  for (const b of kept) if (out.at(-1)?.time !== b.time) out.push(b);
+  return out.concat(current);
+}
+/** Replace the bar with the same time or insert it in order (binary search). */
+export function upsertBar(bars: Bar[], bar: Bar): void {
+  const last = bars.at(-1);
+  if (!last || bar.time > last.time) { bars.push(bar); return; }
+  let lo = 0, hi = bars.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1, t = bars[mid]?.time ?? 0;
+    if (t === bar.time) { bars[mid] = bar; return; }
+    if (t < bar.time) lo = mid + 1; else hi = mid - 1;
+  }
+  bars.splice(lo, 0, bar);
+}
