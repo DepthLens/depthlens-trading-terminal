@@ -32,7 +32,6 @@
 - CVD exact deltas and cached exchange history live in browser-safe cvd-data/cvd-store; Cvd uses a native lightweight-charts pane sharing the existing time scale, native resize separator, price-axis width and crosshair, with existing LiveQuote feed only. Execution IDs deduplicate recent Bybit trades against live trades; Binance kline totals replace rather than accumulate.
 
 - BTCUSDT SQL history uses a contiguous trade cursor, per-second prices and authenticated reads; live book wins, failures are not cached, and browser-safe bubble rules unify live/recorded units and sizing.
-- Forex: only server fns call Twelve Data, each via `fx_take_call` (shared free limit); browsers read `forex_candles`.
 - Auth gate: `src/routes/_authenticated/`; beta/admin changes only via SQL functions so users can't self-escalate.
-- Forex terminal reuses TerminalView (forex prop) with its own storage keys; forex-terminal.ts owns pair kinds/tabs. XAUUSDT uses the normal Binance tools; spot pairs show ForexChart (forex_candles) and an honest unavailable card, never fake data.
+- No Forex terminal: TerminalView is the single crypto futures terminal (no forex prop); TradFi perpetuals like XAUUSDT live in its normal pair list. Removed by user request.
 - Heatmap time navigation builds a time-linear grid via browser-safe `buildNavColumns` from the live buffer plus fixed-size recorded pages (`loadRecordedPage`, cached, failures never cached); empty slots stay blank so missing history is never invented.

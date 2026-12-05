@@ -26,7 +26,6 @@ export const PressureIcon = (p: P) => (<svg {...base(p)}><rect x="3" y="10.5" wi
 /** Flow Radar: concentric rings and crosshair locking onto a setup candle. */
 export const RadarIcon = (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" strokeWidth="1" opacity=".35" /><circle cx="12" cy="12" r="5.5" strokeWidth="1" opacity=".55" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" strokeWidth="1.4" /><path d="M12 9.2v5.6" strokeWidth="1" stroke={U} /><rect x="10.6" y="10.2" width="2.8" height="3.6" rx=".5" fill={U} stroke="none" /><path d="M8.5 8.5h-1v1M15.5 8.5h1v1M8.5 15.5h-1v-1M15.5 15.5h1v-1" strokeWidth="1.4" /></svg>);
 export const FuturesIcon = (p: P) => (<svg {...base(p)}><path d="M6 3v3M6 15v3M12 6v2.5M12 17v3M18 4v3.5M18 14v3" /><rect x="4" y="6" width="4" height="9" rx="1" fill="currentColor" fillOpacity=".18" /><rect x="10" y="8.5" width="4" height="8.5" rx="1" /><rect x="16" y="7.5" width="4" height="6.5" rx="1" fill="currentColor" fillOpacity=".18" /></svg>);
-export const ForexIcon = (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9S14.6 18.5 12 21c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3z" opacity=".55" /><path d="M16.5 4.5 19 3l.5 2.8" /></svg>);
 
 export const TOOL_ICONS: Record<string, (p: P) => ReactElement> = {
   heatmap: HeatmapIcon, footprint: FootprintIcon, dom: DomIcon, cvd: CvdIcon, profile: ProfileIcon,

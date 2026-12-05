@@ -16,7 +16,6 @@ import { Route as PressureRouteImport } from './routes/pressure'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedForexRouteImport } from './routes/_authenticated/forex'
 import { Route as AuthenticatedTerminalRouteImport } from './routes/_authenticated/terminal'
 import { Route as PopoutPressureRouteImport } from './routes/popout/pressure'
 import { Route as PopoutPricePressureRouteImport } from './routes/popout/price-pressure'
@@ -55,11 +54,6 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedForexRoute = AuthenticatedForexRouteImport.update({
-  id: '/forex',
-  path: '/forex',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedTerminalRoute = AuthenticatedTerminalRouteImport.update({
   id: '/terminal',
   path: '/terminal',
@@ -83,7 +77,6 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
-  '/forex': typeof AuthenticatedForexRoute
   '/terminal': typeof AuthenticatedTerminalRoute
   '/popout/pressure': typeof PopoutPressureRoute
   '/popout/price-pressure': typeof PopoutPricePressureRoute
@@ -95,7 +88,6 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
-  '/forex': typeof AuthenticatedForexRoute
   '/terminal': typeof AuthenticatedTerminalRoute
   '/popout/pressure': typeof PopoutPressureRoute
   '/popout/price-pressure': typeof PopoutPricePressureRoute
@@ -109,7 +101,6 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
-  '/_authenticated/forex': typeof AuthenticatedForexRoute
   '/_authenticated/terminal': typeof AuthenticatedTerminalRoute
   '/popout/pressure': typeof PopoutPressureRoute
   '/popout/price-pressure': typeof PopoutPricePressureRoute
@@ -123,7 +114,6 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/admin'
-    | '/forex'
     | '/terminal'
     | '/popout/pressure'
     | '/popout/price-pressure'
@@ -135,7 +125,6 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/admin'
-    | '/forex'
     | '/terminal'
     | '/popout/pressure'
     | '/popout/price-pressure'
@@ -148,7 +137,6 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/_authenticated/admin'
-    | '/_authenticated/forex'
     | '/_authenticated/terminal'
     | '/popout/pressure'
     | '/popout/price-pressure'
@@ -216,13 +204,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/forex': {
-      id: '/_authenticated/forex'
-      path: '/forex'
-      fullPath: '/forex'
-      preLoaderRoute: typeof AuthenticatedForexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/terminal': {
       id: '/_authenticated/terminal'
       path: '/terminal'
@@ -249,13 +230,11 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
-  AuthenticatedForexRoute: typeof AuthenticatedForexRoute
   AuthenticatedTerminalRoute: typeof AuthenticatedTerminalRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
-  AuthenticatedForexRoute: AuthenticatedForexRoute,
   AuthenticatedTerminalRoute: AuthenticatedTerminalRoute,
 }
 

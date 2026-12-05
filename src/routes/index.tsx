@@ -8,7 +8,6 @@ import { applyTheme, readSavedTheme } from "@/lib/themes";
 import { STORAGE_KEY } from "@/lib/terminal-state";
 import { PriceTicker } from "@/components/site/PriceTicker";
 import { ToolSection, type ToolInfo } from "@/components/site/ToolSection";
-import { TerminalChooser } from "@/components/site/TerminalChooser";
 import logo from "@/assets/depthlens-logo.png.asset.json";
 import { Hero3DVisual } from "@/components/site/Hero3DVisual";
 import { TOOL_ICONS } from "@/components/site/ToolIcons";
@@ -54,8 +53,6 @@ const HERO_POINTS: [string, string][] = [["Feeds", "Binance · Bybit"], ["Data",
 const STATS: [string, string][] = [["9", "Order flow tools"], ["2", "Exchange feeds: Binance + Bybit"], ["Rolling", "Recorded BTCUSDT depth history"], ["0", "Installs — runs in your browser"]];
 
 function Landing() {
-  const [choose, setChoose] = useState(false);
-  const [tool, setTool] = useState<string | null>(null);
   const navigate = useNavigate();
   const [account, setAccount] = useState<Profile | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -75,7 +72,7 @@ function Landing() {
     try { const o = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}; localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...o, theme: t })); } catch { /* storage blocked */ }
   };
   // Only registered, signed-in users can open the terminal.
-  const open = (t: string | null) => { if (!account) { void navigate({ to: "/register" }); return; } setTool(t); setChoose(true); };
+  const open = (t: string | null) => { if (!account) { void navigate({ to: "/register" }); return; } void navigate({ to: "/terminal", ...(t ? { search: { tool: t } as never } : {}) }); };
   const userName = account ? (account.display_name || account.email.split("@")[0] || "Trader") : "";
   const headerRef = useRef<HTMLElement>(null);
   return (
@@ -152,8 +149,8 @@ function Landing() {
             <p className="lp-suite-code">Terminals</p>
             <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">Every tool, one terminal</h2>
             <p className="s-muted mt-3 max-w-lg">Open DepthLens and switch any tool on from the Order flow menu.</p>
-            <div className="mt-8 grid gap-4 md:grid-cols-2">
-              {([["Crypto Futures", "Binance USDT-M · Bybit", "Live order book, trades and every order flow tool."], ["Forex", "Spot pairs · XAUUSDT", "Candle charts with delayed spot data and drawing tools."]] as const).map(([t, m, d]) => (
+            <div className="mt-8 grid max-w-xl gap-4">
+              {([["Crypto Futures", "Binance USDT-M · Bybit", "Live order book, trades and every order flow tool."]] as const).map(([t, m, d]) => (
                 <button key={t} type="button" onClick={() => open(null)} className="lp-launch text-left">
                   <span className="lp-suite-code">{m}</span>
                   <span className="mt-2 block text-lg font-semibold">{t}</span>
@@ -164,8 +161,7 @@ function Landing() {
           </div>
         </section>
       </main>
-      {showProfile && account && <ProfileModal account={account} theme={theme} setTheme={setTheme} forex={null} onClose={() => setShowProfile(false)} />}
-      <TerminalChooser open={choose} tool={tool} onClose={() => setChoose(false)} />
+      {showProfile && account && <ProfileModal account={account} theme={theme} setTheme={setTheme} openTerminal onClose={() => setShowProfile(false)} />}
       <SiteFooter logoUrl={logo.url} onOpenTool={open} />
     </div>
   );

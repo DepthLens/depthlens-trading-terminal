@@ -7,7 +7,7 @@ describe('auth rules', () => {
   it('wrong password gets a clear message', () => { expect(authMessage({ message: 'Invalid login credentials', code: 'invalid_credentials' })).toBe('Wrong email or password.'); });
   it('too many attempts gets a clear message', () => { expect(authMessage({ message: 'x', status: 429 })).toMatch(/Too many attempts/); });
   it('return-to only allows same-app paths', () => {
-    expect(safeReturnTo('/forex')).toBe('/forex');
+    expect(safeReturnTo('/terminal')).toBe('/terminal');
     expect(safeReturnTo('https://evil.com')).toBe('/terminal');
     expect(safeReturnTo('//evil.com')).toBe('/terminal');
     expect(safeReturnTo(undefined)).toBe('/terminal');

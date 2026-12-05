@@ -24,7 +24,7 @@ export function SiteFooter({ logoUrl, onOpenTool }: { logoUrl: string; onOpenToo
             <span className="s-logo rounded-lg"><img src={logoUrl} alt="DepthLens logo" className="size-9 rounded-lg" /></span>
             <span className="text-lg font-bold tracking-wide">Depth<span className="s-gold">Lens</span></span>
           </div>
-          <p className="s-muted mt-4 max-w-xs text-sm leading-relaxed">Institutional-grade order flow and depth analytics for crypto futures and forex — live in your browser.</p>
+          <p className="s-muted mt-4 max-w-xs text-sm leading-relaxed">Institutional-grade order flow and depth analytics for crypto futures — live in your browser.</p>
           <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-[var(--s-border)] px-3 py-1.5 text-xs">
             <span className="lp-live" aria-hidden />All systems operational · Real-time feeds active
           </p>
@@ -53,7 +53,6 @@ export function SiteFooter({ logoUrl, onOpenTool }: { logoUrl: string; onOpenToo
           <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--s-gold)]">Terminals</h3>
           <ul className="mt-4 space-y-2.5">
             <li><Link to="/terminal" className={linkCls}>Crypto Futures Terminal</Link></li>
-            <li><Link to="/forex" className={linkCls}>Forex Terminal</Link></li>
           </ul>
         </nav>
 

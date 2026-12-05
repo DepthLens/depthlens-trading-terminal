@@ -10,9 +10,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { uploadAvatar } from '@/lib/avatar';
 import { UserAvatar } from '@/components/UserAvatar';
 
-const FEATURES = ['Futures & Forex terminals', 'Heatmap, Footprint, DOM, CVD', 'All order-flow tools', 'Desk support'];
+const FEATURES = ['Full crypto futures terminal', 'Heatmap, Footprint, DOM, CVD', 'All order-flow tools', 'Desk support'];
 
-export function ProfileModal({ account, theme, setTheme, forex, onClose }: { account: Profile | null; theme: string; setTheme: (t: string) => void; forex: boolean | null; onClose: () => void }) {
+export function ProfileModal({ account, theme, setTheme, openTerminal = false, onClose }: { account: Profile | null; theme: string; setTheme: (t: string) => void; openTerminal?: boolean; onClose: () => void }) {
   const [name, setName] = useState(account?.display_name ?? '');
   const [saved, setSaved] = useState(account?.display_name ?? '');
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -62,7 +62,7 @@ export function ProfileModal({ account, theme, setTheme, forex, onClose }: { acc
             <span aria-hidden className="inline-flex h-4 w-6 shrink-0 overflow-hidden rounded-sm border border-t-border"><span className="flex-1" style={{ background: p.swatch[0] }} /><span className="flex-1" style={{ background: p.swatch[1] }} /></span>{p.label}</button>)}</div>
         </section>
         <section className="flex flex-wrap gap-2 border-t border-t-border pt-4">
-          <Button asChild variant="outline" className="border-t-border bg-t-bg text-t-text">{forex === null ? <Link to="/terminal"><ArrowLeftRight />Open Terminal</Link> : forex ? <Link to="/terminal"><ArrowLeftRight />Switch to Futures</Link> : <Link to="/forex"><ArrowLeftRight />Switch to Forex</Link>}</Button>
+          {openTerminal && <Button asChild variant="outline" className="border-t-border bg-t-bg text-t-text"><Link to="/terminal"><ArrowLeftRight />Open Terminal</Link></Button>}
           <Button variant="outline" className="ml-auto border-t-border bg-t-bg text-t-text" onClick={() => void signOutApp()}><LogOut />Sign out</Button>
         </section>
       </div>

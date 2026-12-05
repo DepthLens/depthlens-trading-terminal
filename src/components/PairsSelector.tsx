@@ -12,10 +12,10 @@ export function PairsIcon({ className = 'size-4' }: { className?: string }) {
   </svg>;
 }
 
-type Props = { pairs: string[]; quotes: MutableRefObject<Record<string, Quote>>; specs: Record<string, PriceSpec>; labels: Record<string, string>; active: string; status: string; select: (s: string) => void; query: string; setQuery: (q: string) => void; onEnter: (e: React.KeyboardEvent<HTMLInputElement>) => void; forex: boolean; mobile: boolean };
+type Props = { pairs: string[]; quotes: MutableRefObject<Record<string, Quote>>; specs: Record<string, PriceSpec>; labels: Record<string, string>; active: string; status: string; select: (s: string) => void; query: string; setQuery: (q: string) => void; mobile: boolean };
 
 /** Yellow Pairs button that morphs into a search box with the pairs list floating below it. */
-export function PairsSelector({ pairs, quotes, specs, labels, active, status, select, query, setQuery, onEnter, forex, mobile }: Props) {
+export function PairsSelector({ pairs, quotes, specs, labels, active, status, select, query, setQuery, mobile }: Props) {
   const [open, setOpen] = useState(false), [shown, setShown] = useState(false), [leaving, setLeaving] = useState(false);
   const root = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open) { setShown(true); setLeaving(false); return; } if (!shown) return; setLeaving(true); const t = setTimeout(() => { setShown(false); setLeaving(false); }, 200); return () => clearTimeout(t); }, [open]);
@@ -33,7 +33,6 @@ export function PairsSelector({ pairs, quotes, specs, labels, active, status, se
   const pick = (s: string) => { select(s); setOpen(false); setQuery(''); };
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return;
-    onEnter(e); if (forex && query.includes('/')) { setOpen(false); return; }
     const q = query.trim().toUpperCase().replace('/', ''); if (!q) return;
     const hit = pairs.find(p => p.replace('/', '') === q) ?? pairs.find(p => p.replace('/', '').startsWith(q)) ?? pairs.find(p => p.replace('/', '').includes(q)) ?? pairs.find(p => matchesMarket(p, labels[p], q));
     if (hit) pick(hit);
@@ -43,14 +42,14 @@ export function PairsSelector({ pairs, quotes, specs, labels, active, status, se
     <div className={`flex h-9 items-center overflow-hidden rounded-md transition-all duration-200 ease-out mobile:h-10 ${open ? `${mobile ? 'w-[calc(100vw-1rem)]' : 'w-60'} border border-t-accent bg-t-bg` : 'btn-accent w-[6.5rem] mobile:w-10'}`}>
       {open ? <>
         <PairsIcon className="ml-2.5 size-4 shrink-0 text-t-accent"/>
-        <input ref={input} aria-label={forex ? 'Search forex pairs' : 'Search futures pairs'} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={enter} placeholder={forex ? 'Search pair, e.g. EUR/AUD' : 'Search pairs'} className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-t-text outline-none mobile:text-base"/>
+        <input ref={input} aria-label="Search futures pairs" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={enter} placeholder="Search pairs" className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-t-text outline-none mobile:text-base"/>
         <button type="button" aria-label="Close pairs" onClick={() => setOpen(false)} className="grid size-8 shrink-0 place-items-center text-t-muted hover:text-t-text"><X className="size-4"/></button>
       </> : <button type="button" aria-label="Open pairs" aria-expanded={false} title="Pairs ( / or Ctrl+K )" onClick={() => setOpen(true)} className="pairs-btn flex h-full w-full items-center justify-center gap-1.5 px-2 text-sm font-semibold tracking-wide">
         <PairsIcon/>{!mobile && <>Pairs<ChevronDown className="size-3.5 opacity-70"/></>}
       </button>}
     </div>
     {shown && <div role="dialog" aria-label="Pairs" className={`${leaving ? 'ps-out' : 'ps-in'} absolute ${mobile ? 'right-0' : 'left-0'} top-full z-40 mt-1 flex max-h-[60vh] ${width} flex-col overflow-hidden rounded-md border border-t-border bg-t-panel shadow-2xl ${mobile ? 'h-[70vh] max-h-[70vh]' : 'h-[60vh]'}`}>
-      <div className="flex items-center justify-between px-3 py-2 text-[10px] uppercase text-t-muted"><span>{forex ? 'Forex & Gold' : 'USDT Futures'}</span><span>{pairs.length} pairs</span></div>
+      <div className="flex items-center justify-between px-3 py-2 text-[10px] uppercase text-t-muted"><span>USDT Futures</span><span>{pairs.length} pairs</span></div>
       <MarketList pairs={pairs} quotes={quotes} specs={specs} labels={labels} query={query} active={active} status={status} select={pick}/>
     </div>}
   </div>;

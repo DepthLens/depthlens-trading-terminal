@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
 import { PLANS, perDay, planLink } from '@/lib/plans';
 
-const FEATURES = ['Futures & Forex terminals', 'Heatmap, Footprint, DOM, CVD', 'All order-flow tools', 'Desk support'];
+const FEATURES = ['Full crypto futures terminal', 'Heatmap, Footprint, DOM, CVD', 'All order-flow tools', 'Desk support'];
 
 /** The same three memberships as the Profile menu, revealed with the landing-page rise animation. */
 export function PricingSection() {

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Layers, Check, ChevronDown, UserRound, LogOut, ExternalLink, MoreHorizontal, ArrowLeftRight, Pencil } from 'lucide-react';
+import { X, Layers, Check, ChevronDown, UserRound, LogOut, ExternalLink, MoreHorizontal, Pencil } from 'lucide-react';
 import { PriceChart } from '@/components/PriceChart';
 import { Heatmap } from '@/components/Heatmap';
 import { DomLadder } from '@/components/DomLadder';
@@ -47,16 +47,12 @@ import { useProfile } from '@/hooks/use-profile';
 import { FREE, daysLeft, effectiveStatus, expiringSoon, fmtDate, isPaid, lockTools, planLabel } from '@/lib/membership';
 import { ProfileModal } from '@/components/ProfileModal';
 import { UserAvatar } from '@/components/UserAvatar';
-import { ForexChart } from '@/components/ForexChart';
-import { FX_STORAGE_KEY, FX_WM_KEY, FX_TFS, GOLD, GOLD_NOTE, FX_UNAVAILABLE, isSpotFx, fxTf, fxInitial, restoreForexState, fxQuote } from '@/lib/forex-terminal';
-import { FOREX_PAIRS, POPULAR_FX, marketClosed, normalizePair, priceDigits } from '@/lib/forex-data';
-import { supabase } from '@/integrations/supabase/client';
 import { isListedPerpetual, marketLabel, priceSpec, type ExchangeSymbol, type PriceSpec, type Quote } from '@/lib/market-data';
 const TFS=[{label:'1m',min:1},{label:'5m',min:5},{label:'10m',min:10},{label:'15m',min:15},{label:'30m',min:30},{label:'1h',min:60},{label:'4h',min:240},{label:'1d',min:1440}];
 
-export function TerminalView({ forex = false }: { forex?: boolean }) {
+export function TerminalView() {
   const account=useProfile();
-  const [rawState,setState]=useState(forex?fxInitial:initialState);
+  const [rawState,setState]=useState(initialState);
   // Paid tools need an active Weekly/15 Days/Monthly plan (admin always has access); saved switches are kept, only the view is locked.
   const [clock,setClock]=useState(()=>Date.now());
   useEffect(()=>{const id=setInterval(()=>setClock(Date.now()),60_000);return()=>clearInterval(id);},[]);
@@ -68,7 +64,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   const myPlan=membership.plan!=='Free'&&planStatus==='expired'&&planEnd?`Your membership expired on ${fmtDate(planEnd)}`:membership.plan!=='Free'&&planStatus==='active'&&planEnd?`My plan: ${membership.plan} · active until ${fmtDate(planEnd)} (${daysLeft(membership,clock)} days left)`:`My plan: ${membership.plan}${planStatus==='suspended'?' · suspended':''}`;
   const endingSoon=expiringSoon(membership,clock);
   const [hideEnding,setHideEnding]=useState(false);
-  const stateKey=forex?FX_STORAGE_KEY:STORAGE_KEY,wmKey=forex?FX_WM_KEY:WM_KEY;
+  const stateKey=STORAGE_KEY,wmKey=WM_KEY;
   const [restored,setRestored]=useState(false);
   const [pairs,setPairs]=useState<string[]>([]);
   const [priceSpecs,setPriceSpecs]=useState<Record<string,PriceSpec>>({});const [pairLabels,setPairLabels]=useState<Record<string,string>>({});
@@ -118,7 +114,6 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   const [custom,setCustom]=useState('');
   const [customError,setCustomError]=useState('');
   const [notice,setNotice]=useState('');
-  const [fxNote,setFxNote]=useState('');
   const mobile=useTerminalMobile();
   const [mode,changeMode]=useSourceMode();
   const [listSource,setListSource]=useState<'binance'|'bybit'>('binance');
@@ -135,7 +130,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   },[listSource]);
   // Warn only when no list prices have arrived for 15 s from either source.
   useEffect(()=>{const start=Date.now();const timer=setInterval(()=>setListFailing(Date.now()-Math.max(lastQuoteAt.current,start)>15000),5000);return()=>clearInterval(timer);},[]);
-  useEffect(()=>{try{setState(withToolParam((forex?restoreForexState:restoreState)(localStorage.getItem(stateKey)),new URLSearchParams(location.search).get('tool')));}catch{}setRestored(true);},[]);
+  useEffect(()=>{try{setState(withToolParam(restoreState(localStorage.getItem(stateKey)),new URLSearchParams(location.search).get('tool')));}catch{}setRestored(true);},[]);
   useEffect(()=>{if(restored)applyTheme(state.theme);},[state.theme,restored]);
   useEffect(()=>{if(restored)try{localStorage.setItem(stateKey,JSON.stringify(rawState));}catch{}},[rawState,restored]);
   useEffect(()=>{
@@ -144,8 +139,8 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
       const r=await fetch('https://fapi.binance.com/fapi/v1/exchangeInfo',{signal:abort.signal});if(!r.ok)throw new Error();
       const d=await r.json();if(!Array.isArray(d.symbols))throw new Error();
       const markets:ExchangeSymbol[]=(d.symbols as ExchangeSymbol[]).filter(isListedPerpetual);
-      const keep=forex?(d.symbols as ExchangeSymbol[]).filter(m=>m.symbol===GOLD):markets;
-      setPriceSpecs(Object.fromEntries(keep.map(m=>[m.symbol,priceSpec(m)])));setPairLabels(Object.fromEntries(keep.map(m=>[m.symbol,marketLabel(m)]).filter(([,l])=>l)));setPairs(forex?[GOLD,...FOREX_PAIRS,...POPULAR_FX]:keep.map(m=>m.symbol));setPairStatus('');
+      const keep=markets;
+      setPriceSpecs(Object.fromEntries(keep.map(m=>[m.symbol,priceSpec(m)])));setPairLabels(Object.fromEntries(keep.map(m=>[m.symbol,marketLabel(m)]).filter(([,l])=>l)));setPairs(keep.map(m=>m.symbol));setPairStatus('');
     }catch{if(!abort.signal.aborted){setPairStatus('Markets unavailable · retrying');retry=setTimeout(load,5000);}}};void load();
 
     const stop=marketStream('wss://fstream.binance.com/market/ws/!miniTicker@arr',data=>{
@@ -159,22 +154,14 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
     fetch('https://fapi.binance.com/fapi/v1/ticker/24hr',{signal:abort.signal}).then(r=>r.ok?r.json():[]).then(data=>{if(!Array.isArray(data)||abort.signal.aborted)return;lastQuoteAt.current=lastQuoteAt.current||Date.now();quotes.current={...Object.fromEntries(data.map(d=>[d.symbol,{price:Number(d.lastPrice),change:Number(d.priceChangePercent),quoteVolume:Number(d.quoteVolume)||0}])),...quotes.current};}).catch(()=>{});
     return()=>{abort.abort();clearTimeout(retry);stop();};
   },[]);
-  // Forex: 24h quotes for spot pairs come from saved 1h candles (never Twelve Data from the browser).
-  useEffect(()=>{if(!forex)return;let on=true;const load=async()=>{const since=Math.floor(Date.now()/1000)-3*86400;const{data}=await supabase.from('forex_candles').select('pair,time,close').eq('tf','1h').gte('time',since).order('time',{ascending:true}).limit(5000);if(!on||!data)return;const by:Record<string,{time:number;close:number}[]>={};for(const r of data as {pair:string;time:number;close:number}[])(by[r.pair]??=[]).push({time:Number(r.time),close:r.close});for(const[k,v]of Object.entries(by)){const q=fxQuote(v);if(q)quotes.current[k]=q;}};void load();const id=setInterval(load,5*60_000);return()=>{on=false;clearInterval(id);};},[forex]);
   const active=state.tabs.find(t=>t.symbol===state.active)??state.tabs[0]??{symbol:'BTCUSDT',minutes:1};
   useEffect(()=>{setShowCustom(false);setCustomError('');},[active.symbol,active.minutes]);
   const tabsRef=useRef(state.tabs);tabsRef.current=state.tabs;
-  const select=useCallback((symbol:string)=>{setFxNote('');if(tabsRef.current.length>=10&&!tabsRef.current.some(t=>t.symbol===symbol)){setNotice('Maximum 10 tabs. Close a tab to open another pair.');return;}setNotice('');setState(s=>{const n=openPair(s,symbol);return forex&&isSpotFx(symbol)&&!s.tabs.some(t=>t.symbol===symbol)?{...n,tabs:n.tabs.map(t=>t.symbol===symbol?{...t,minutes:60}:t)}:n;});},[forex]);
-  const isFx=forex&&isSpotFx(active.symbol);
-  const searchEnter=(e:React.KeyboardEvent<HTMLInputElement>)=>{if(!forex||e.key!=='Enter')return;const p=normalizePair(query);if(p){select(p);setQuery('');}};
-  const tabSyms=state.tabs.map(t=>t.symbol).join(',');
-  const listPairs=useMemo(()=>forex?[...new Set([...pairs,...tabSyms.split(',').filter(Boolean)])]:pairs,[forex,pairs,tabSyms]);
-  const listSpecs:Record<string,PriceSpec>=useMemo(()=>forex?{...Object.fromEntries(listPairs.filter(isSpotFx).map(p=>[p,{precision:priceDigits(p),minMove:10**-priceDigits(p)}])),...priceSpecs}:priceSpecs,[forex,listPairs,priceSpecs]);
-  const fxTools=TOOLS.filter(t=>t!=='Candle timer'&&(t==='Control & Attack bars'?state.tools[t]!==false:Boolean(state.tools[t])));
-  const tfLabel=(t:{symbol:string;minutes:number})=>forex&&isSpotFx(t.symbol)?(FX_TFS.find(x=>x.min===t.minutes)?.label??'1H'):`${t.minutes}m`;
+  const select=useCallback((symbol:string)=>{if(tabsRef.current.length>=10&&!tabsRef.current.some(t=>t.symbol===symbol)){setNotice('Maximum 10 tabs. Close a tab to open another pair.');return;}setNotice('');setState(s=>openPair(s,symbol));},[]);
+  const tfLabel=(t:{symbol:string;minutes:number})=>`${t.minutes}m`;
   const timeframe=(minutes:number)=>setState(s=>({...s,tabs:s.tabs.map(t=>t.symbol===s.active?{...t,minutes}:t)}));
   const applyCustom=()=>{const n=validMinutes(custom);if(n===null){setCustomError('Enter a whole number from 1 to 1440.');return;}timeframe(n);setShowCustom(false);setCustomError('');};
-  const activeSpec=listSpecs[active.symbol];
+  const activeSpec=priceSpecs[active.symbol];
   // Floating tool windows (desktop only): a layer above the chart, never inside chart internals.
   // Only Price Pressure ever opens in its own window; every other tool stays inside the chart area.
   const floatOn=(id:WinId)=>!mobile&&id==='Price Pressure';
@@ -185,7 +172,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   useEffect(()=>{const el=chartRevealRef.current;if(!restored||!el||typeof el.animate!=='function')return;const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;const a=el.animate(reduce?[{opacity:0},{opacity:1}]:[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:reduce?300:650,easing:'cubic-bezier(.2,.7,.2,1)'});return()=>a.cancel();},[restored,active.symbol,onToolsKey]);
   const minimized=(id:WinId)=>Boolean(wm.wins[id]?.min);
   const closeWindow=(id:WinId)=>{setWm(s=>closeWin(s,id));if(id==='Book debug')setShowBookDebug(false);else if(id==='Whale feed')changeWhaleSettings({...whaleSettings,feed:false});else setState(s=>({...s,tools:closeTool(s.tools,id)}));};
-  const windows:WinContent[]=restored&&activeSpec&&!isFx?[
+  const windows:WinContent[]=restored&&activeSpec?[
     ...(heatmapOn&&floatOn('Heatmap')?[{id:'Heatmap' as WinId,node:<Heatmap key={active.symbol} symbol={active.symbol} spec={activeSpec} bridge={bridge} historySource={mode==='binance'||mode==='bybit'?mode:listSource} floating paused={minimized('Heatmap')}/>}]:[]),
     ...(domOn&&floatOn('DOM')?[{id:'DOM' as WinId,node:<DomLadder key={active.symbol} symbol={active.symbol} spec={activeSpec} bridge={bridge} mobile={false} floating paused={minimized('DOM')} onClose={()=>closeWindow('DOM')}/>}]:[]),
     ...(feedOn&&floatOn('Whale feed')?[{id:'Whale feed' as WinId,node:<div ref={setFeedHost} className="flex min-h-0 flex-1 flex-col"/>}]:[]),
@@ -214,7 +201,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   const setTool=(id:string,on:boolean)=>{if(id==='Price Pressure'&&!on)setWm(s=>closeWin(s,'Price Pressure'));setState(s=>({...s,tools:{...s.tools,[id]:on}}));};
   const renderToolSettings=(id:string,back:()=>void)=>id==='Volume Profile'?<VolumeProfileSettingsPanel settings={profileSettings} onChange={changeProfileSettings} onClose={back} mobile={mobile} theme={state.theme}/>:id==='Footprint'&&activeSpec?<FootprintSettingsPanel settings={footprintSettings} onChange={changeFootprintSettings} onClose={back} mobile={mobile} theme={state.theme} source={listSource} symbol={active.symbol} tick={activeSpec.minMove} minutes={active.minutes}/>:id==='Whale Trades'?<WhaleSettingsPanel settings={whaleSettings} onChange={changeWhaleSettings} onClose={back} mobile={mobile} theme={state.theme} source={listSource}/>:id==='CVD'?<CvdSettingsPanel settings={cvdSettings} onChange={changeCvdSettings} onClose={back} mobile={mobile} theme={state.theme}/>:id==='Liquidations'?<LiquidationSettingsPanel settings={liqSettings} onChange={changeLiqSettings} onClose={back} mobile={mobile} theme={state.theme} source={listSource}/>:id==='Price Pressure'?<PricePressureSettingsPanel settings={ppSettings} onChange={changePpSettings} onClose={back} mobile={mobile} theme={state.theme}/>:id==='Control & Attack bars'?<FlowBarsSettingsPanel settings={fbSettings} onChange={changeFbSettings} onClose={back} mobile={mobile} theme={state.theme}/>:null;
   const flowButton=mobile?<Button variant="ghost" size="icon" className="btn-accent mx-1 size-10 shrink-0" aria-label="Order flow tools" title="Order flow tools" aria-expanded={showFlowSheet} onClick={()=>setShowFlowSheet(o=>!o)}><Layers/></Button>:<Button variant="ghost" size="sm" aria-expanded={showFlowSheet} onClick={()=>setShowFlowSheet(o=>!o)} className="btn-accent gap-1.5 font-semibold tracking-wide"><Layers/>Order flow<ChevronDown className="opacity-70"/></Button>;
-  const toolsPanel=<ToolsPanel open={showFlowSheet} onClose={()=>setShowFlowSheet(false)} mobile={mobile} theme={state.theme} tools={state.tools} setTool={setTool} allOff={()=>{setWm(s=>closeWin(s,'Price Pressure'));setState(s=>({...s,tools:allToolsOff(s.tools)}));}} disabledReason={isFx?FX_UNAVAILABLE:null} planLabel={planText} locked={toolsLocked} onUpgrade={()=>{setShowFlowSheet(false);setShowProfile(true);}} button={flowButton}/>;
+  const toolsPanel=<ToolsPanel open={showFlowSheet} onClose={()=>setShowFlowSheet(false)} mobile={mobile} theme={state.theme} tools={state.tools} setTool={setTool} allOff={()=>{setWm(s=>closeWin(s,'Price Pressure'));setState(s=>({...s,tools:allToolsOff(s.tools)}));}} disabledReason={null} planLabel={planText} locked={toolsLocked} onUpgrade={()=>{setShowFlowSheet(false);setShowProfile(true);}} button={flowButton}/>;
   // Edit menu: settings of tools that are on. Existing settings panels are embedded unchanged (.tools-embed hides their floating frame).
   const embed=(id:string)=><div className="tools-embed">{renderToolSettings(id,()=>{})}</div>;
   const editNames:Record<string,string>={DOM:'DOM ladder'};
@@ -235,29 +222,27 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   const editButton=mobile?<Button variant="ghost" size="icon" className="btn-accent mr-1 size-10 shrink-0" aria-label="Edit tool settings" title="Edit tool settings" aria-expanded={showEdit} onClick={()=>setShowEdit(o=>!o)}><Pencil/></Button>:<Button variant="ghost" size="sm" aria-expanded={showEdit} onClick={()=>setShowEdit(o=>!o)} className="btn-accent gap-1.5 font-semibold tracking-wide"><Pencil/>Edit<ChevronDown className="opacity-70"/></Button>;
   const hasEditTools=editTools(state.tools).length>0;
   useEffect(()=>{if(!hasEditTools)setShowEdit(false);},[hasEditTools]);
-  const editPanel=!hasEditTools?null:<EditPanel open={showEdit} onClose={()=>setShowEdit(false)} mobile={mobile} theme={state.theme} button={editButton} sections={editSections} disabledReason={isFx?FX_UNAVAILABLE:null}/>;
+  const editPanel=!hasEditTools?null:<EditPanel open={showEdit} onClose={()=>setShowEdit(false)} mobile={mobile} theme={state.theme} button={editButton} sections={editSections} disabledReason={null}/>;
   const customForm=showCustom&&<form onSubmit={e=>{e.preventDefault();applyCustom();}} className="flex flex-wrap items-center gap-2"><input autoFocus type="number" min={1} max={1440} step={1} aria-label="Custom timeframe minutes" value={custom} onChange={e=>setCustom(e.target.value)} className="h-8 w-20 rounded-md border border-t-border bg-t-panel px-2 text-xs mobile:h-10 mobile:text-sm"/><Button type="submit" size="sm" className="bg-t-accent text-t-bg hover:bg-t-accent/90 mobile:h-10">Go</Button>{customError&&<span role="alert" className="text-xs text-t-down">{customError}</span>}</form>;
   return <div data-mobile={mobile||undefined} className="flex h-dvh min-h-[480px] flex-col overflow-hidden bg-t-bg text-t-text mobile:min-h-0 mobile:pt-[env(safe-area-inset-top)] mobile:pr-[env(safe-area-inset-right)] mobile:pb-[env(safe-area-inset-bottom)] mobile:pl-[env(safe-area-inset-left)]">
     {mobile?<header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-t-border bg-t-panel px-2 py-1">
       <Link to="/" aria-label="DepthLens home" className="flex size-10 items-center justify-center"><img src={logo.url} alt="DepthLens logo" className="size-7 shrink-0 rounded-md" /></Link>
-      <div className="flex min-w-0 items-center overflow-hidden tabular-nums"><div className="flex min-w-0 flex-col leading-tight"><span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-[11px] font-bold">{active.symbol}</span><span className="shrink-0 rounded border border-t-border px-1 text-[9px] font-semibold uppercase text-t-muted">{isFx?'FX':listSource==='bybit'?'Bybit':'Binance'}</span><ChevronDown className="size-3 shrink-0 text-t-muted"/></span><div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold">{isFx?<FxLast symbol={active.symbol} quotes={quotes} specs={listSpecs}/>:<LiveQuote symbol={active.symbol} minutes={active.minutes} spec={activeSpec} bridge={bridge} bookEnabled={Boolean(state.tools['Heatmap'] || state.tools['DOM'])} profileEnabled={Boolean(state.tools['Volume Profile'])} mode={mode} onModeChange={changeMode} onSourceChange={src=>setListSource(src==='bybit'?'bybit':'binance')} compact/>}<span className="text-xs font-semibold"><QuoteChange symbol={active.symbol} quotes={quotes}/></span></div></div></div>
-      <div className="flex shrink-0 items-center gap-1"><Link to={forex?'/terminal':'/forex'} data-testid="terminal-switch" className={`inline-flex h-10 items-center gap-1 rounded-md border border-t-border px-2 text-[11px] font-semibold whitespace-nowrap ${control}`}><ArrowLeftRight className="size-3.5"/>{forex?'Futures Terminal':'Forex Terminal'}</Link>
+      <div className="flex min-w-0 items-center overflow-hidden tabular-nums"><div className="flex min-w-0 flex-col leading-tight"><span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-[11px] font-bold">{active.symbol}</span><span className="shrink-0 rounded border border-t-border px-1 text-[9px] font-semibold uppercase text-t-muted">{listSource==='bybit'?'Bybit':'Binance'}</span><ChevronDown className="size-3 shrink-0 text-t-muted"/></span><div className="flex min-w-0 items-center gap-2 whitespace-nowrap text-base font-bold"><LiveQuote symbol={active.symbol} minutes={active.minutes} spec={activeSpec} bridge={bridge} bookEnabled={Boolean(state.tools['Heatmap'] || state.tools['DOM'])} profileEnabled={Boolean(state.tools['Volume Profile'])} mode={mode} onModeChange={changeMode} onSourceChange={src=>setListSource(src==='bybit'?'bybit':'binance')} compact/><span className="text-xs font-semibold"><QuoteChange symbol={active.symbol} quotes={quotes}/></span></div></div></div>
+      <div className="flex shrink-0 items-center gap-1">
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={`size-11 ${control}`} aria-label="More" title="More"><MoreHorizontal/></Button></DropdownMenuTrigger><DropdownMenuContent data-theme={state.theme} data-mobile="" align="end" className="w-64 border-t-border bg-t-panel p-1 text-sm text-t-text">
         <div className="max-w-64 px-2 py-1.5 text-xs text-t-muted">{myPlan}</div><DropdownMenuItem onSelect={()=>setShowProfile(true)} className="min-h-11 focus:bg-t-border focus:text-t-text"><UserRound/>Profile & subscriptions</DropdownMenuItem>
-        <DropdownMenuItem asChild className="min-h-11 focus:bg-t-border focus:text-t-text"><Link to={forex?'/terminal':'/forex'}><ArrowLeftRight/>{forex?'Switch to Futures':'Switch to Forex'}</Link></DropdownMenuItem>
         <DropdownMenuItem onSelect={()=>void signOutApp()} className="min-h-11 text-t-down focus:bg-t-border focus:text-t-down"><LogOut/>Sign out</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu></div>
     </header>:<header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-t-border bg-t-panel px-4 py-2">
       <Link to="/" className="flex items-center gap-2 text-lg font-bold text-t-accent"><img src={logo.url} alt="DepthLens logo" className="size-8 shrink-0 rounded-md" />DepthLens</Link>
-      <div className="flex flex-wrap items-baseline gap-2 tabular-nums"><span className="text-sm font-semibold">{active.symbol}</span>{isFx?<FxLast symbol={active.symbol} quotes={quotes} specs={listSpecs}/>:<LiveQuote symbol={active.symbol} minutes={active.minutes} spec={activeSpec} bridge={bridge} bookEnabled={Boolean(state.tools['Heatmap'] || state.tools['DOM'])} profileEnabled={Boolean(state.tools['Volume Profile'])} mode={mode} onModeChange={changeMode} onSourceChange={src=>setListSource(src==='bybit'?'bybit':'binance')}/>}<QuoteChange symbol={active.symbol} quotes={quotes}/>{forex&&<ForexBadges isFx={isFx} note={fxNote}/>}</div>
-      <div className="ml-auto flex items-center gap-2">{forex&&<ModeSwitch/>}
-        <Link to={forex?'/terminal':'/forex'} data-testid="terminal-switch" className={`inline-flex h-9 items-center gap-1.5 rounded-md border border-t-border px-3 text-xs font-semibold whitespace-nowrap ${control}`}><ArrowLeftRight className="size-3.5"/>{forex?'Futures Terminal':'Forex Terminal'}</Link>
+      <div className="flex flex-wrap items-baseline gap-2 tabular-nums"><span className="text-sm font-semibold">{active.symbol}</span><LiveQuote symbol={active.symbol} minutes={active.minutes} spec={activeSpec} bridge={bridge} bookEnabled={Boolean(state.tools['Heatmap'] || state.tools['DOM'])} profileEnabled={Boolean(state.tools['Volume Profile'])} mode={mode} onModeChange={changeMode} onSourceChange={src=>setListSource(src==='bybit'?'bybit':'binance')}/><QuoteChange symbol={active.symbol} quotes={quotes}/></div>
+      <div className="ml-auto flex items-center gap-2">
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={`${control} rounded-full border border-t-border`} aria-label="Profile menu" title="Profile">{account?<UserAvatar path={account.avatar_url} name={account.display_name||account.email||"T"} className="size-full text-xs"/>:<UserRound/>}</Button></DropdownMenuTrigger><DropdownMenuContent data-theme={state.theme} align="end" className="border-t-border bg-t-panel text-t-text"><div className="max-w-64 px-2 py-1.5 text-xs text-t-muted">{myPlan}</div><DropdownMenuItem onSelect={()=>setShowProfile(true)} className="focus:bg-t-border focus:text-t-text"><UserRound/>Profile</DropdownMenuItem><DropdownMenuItem onSelect={()=>void signOutApp()} className="focus:bg-t-border focus:text-t-text"><LogOut/>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
 
       </div>
     </header>}
     {endingSoon&&!hideEnding&&planEnd&&<div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-t-border bg-t-panel px-3 py-1 text-xs text-t-accent">Your plan ends on {fmtDate(planEnd)}<button type="button" aria-label="Dismiss" onClick={()=>setHideEnding(true)} className="text-t-muted hover:text-t-text">×</button></div>}
-    {showProfile&&<ProfileModal account={account} theme={state.theme} setTheme={setTheme} forex={forex} onClose={()=>setShowProfile(false)}/>}
+    {showProfile&&<ProfileModal account={account} theme={state.theme} setTheme={setTheme} onClose={()=>setShowProfile(false)}/>}
 
     <div className="flex min-h-0 flex-1">
       <main className="flex min-w-0 flex-1 flex-col">
@@ -268,16 +253,16 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
         </div>
         {mobile?<><div className="flex shrink-0 items-center border-b border-t-border">
           <div className="terminal-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap px-2 py-1">
-            {(isFx?FX_TFS:TFS).map(t=><Button key={t.label} variant="ghost" size="sm" aria-pressed={active.minutes===t.min} onClick={()=>timeframe(t.min)} className={`h-10 shrink-0 px-3 text-sm ${active.minutes===t.min?'btn-accent':control}`}>{t.label}</Button>)}
-            {!isFx&&<Button variant="ghost" size="sm" aria-expanded={showCustom} onClick={()=>{setCustom(String(active.minutes));setShowCustom(s=>!s);}} className={`h-10 shrink-0 text-sm ${!TFS.some(t=>t.min===active.minutes)?'bg-t-accent text-t-bg':control}`}>{!TFS.some(t=>t.min===active.minutes)?`${active.minutes}m · Custom`:'Custom'}<ChevronDown/></Button>}
+            {TFS.map(t=><Button key={t.label} variant="ghost" size="sm" aria-pressed={active.minutes===t.min} onClick={()=>timeframe(t.min)} className={`h-10 shrink-0 px-3 text-sm ${active.minutes===t.min?'btn-accent':control}`}>{t.label}</Button>)}
+            {<Button variant="ghost" size="sm" aria-expanded={showCustom} onClick={()=>{setCustom(String(active.minutes));setShowCustom(s=>!s);}} className={`h-10 shrink-0 text-sm ${!TFS.some(t=>t.min===active.minutes)?'bg-t-accent text-t-bg':control}`}>{!TFS.some(t=>t.min===active.minutes)?`${active.minutes}m · Custom`:'Custom'}<ChevronDown/></Button>}
           </div>
-          <div className="ml-1"><PairsSelector pairs={listPairs} quotes={quotes} specs={listSpecs} labels={pairLabels} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} onEnter={searchEnter} forex={forex} mobile={mobile}/></div>
+          <div className="ml-1"><PairsSelector pairs={pairs} quotes={quotes} specs={priceSpecs} labels={pairLabels} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} mobile={mobile}/></div>
           {toolsPanel}{editPanel}
         </div>{showCustom&&<div className="shrink-0 border-b border-t-border px-2 py-1">{customForm}</div>}</>:<>
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-t-border px-2 py-2">
-          <div className="mr-1"><PairsSelector pairs={listPairs} quotes={quotes} specs={listSpecs} labels={pairLabels} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} onEnter={searchEnter} forex={forex} mobile={mobile}/></div>
-          {(isFx?FX_TFS:TFS).map(t=><Button key={t.label} variant="ghost" size="sm" aria-pressed={active.minutes===t.min} onClick={()=>timeframe(t.min)} className={`px-2.5 ${active.minutes===t.min?'btn-accent':control}`}>{t.label}</Button>)}
-          {!isFx&&<Button variant="ghost" size="sm" aria-expanded={showCustom} onClick={()=>{setCustom(String(active.minutes));setShowCustom(s=>!s);}} className={!TFS.some(t=>t.min===active.minutes)?'bg-t-accent text-t-bg':control}>{!TFS.some(t=>t.min===active.minutes)?`${active.minutes}m · Custom`:'Custom'}<ChevronDown/></Button>}
+          <div className="mr-1"><PairsSelector pairs={pairs} quotes={quotes} specs={priceSpecs} labels={pairLabels} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} mobile={mobile}/></div>
+          {TFS.map(t=><Button key={t.label} variant="ghost" size="sm" aria-pressed={active.minutes===t.min} onClick={()=>timeframe(t.min)} className={`px-2.5 ${active.minutes===t.min?'btn-accent':control}`}>{t.label}</Button>)}
+          {<Button variant="ghost" size="sm" aria-expanded={showCustom} onClick={()=>{setCustom(String(active.minutes));setShowCustom(s=>!s);}} className={!TFS.some(t=>t.min===active.minutes)?'bg-t-accent text-t-bg':control}>{!TFS.some(t=>t.min===active.minutes)?`${active.minutes}m · Custom`:'Custom'}<ChevronDown/></Button>}
         <div className="flex shrink-0 items-center gap-2 px-2">
         {toolsPanel}{editPanel}
         </div>
@@ -285,7 +270,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
         </div>
         </>}
         {notice&&<div role="alert" className="border-b border-t-border px-3 py-2 text-xs text-t-down">{notice}</div>}
-        <div className="flex min-h-0 flex-1"><div ref={chartRevealRef} className="relative min-h-0 min-w-0 flex-1">{restored&&isFx&&<><ForexChart key={active.symbol} pair={active.symbol} tf={fxTf(active.minutes)} theme={state.theme} onNote={setFxNote} mobile={mobile}/>{fxTools.length>0&&<FxUnavailable tools={fxTools} onGold={()=>select(GOLD)}/>}</>}{restored&&!isFx&&forex&&active.symbol===GOLD&&<span className="pointer-events-none absolute bottom-10 left-12 z-20 rounded bg-t-panel/80 px-1.5 py-0.5 text-[10px] text-t-muted">{GOLD_NOTE}</span>}{restored&&!isFx&&activeSpec&&(heatmapOn&&!floatOn('Heatmap')?<Heatmap key={active.symbol} symbol={active.symbol} spec={activeSpec} bridge={bridge} historySource={mode==='binance'||mode==='bybit'?mode:listSource} mobile={mobile}/>:<PriceChart key={active.symbol} symbol={active.symbol} minutes={active.minutes} theme={state.theme} priceFormat={activeSpec} bridge={bridge} mobile={mobile} volumeProfile={Boolean(state.tools['Volume Profile'])} profileSettings={profileSettings} source={listSource} candleTimer footprint={Boolean(state.tools['Footprint'])} footprintSettings={footprintSettings} cvd={Boolean(state.tools['CVD'])} cvdSettings={cvdSettings} liquidations={Boolean(state.tools['Liquidations'])} liqSettings={liqSettings} onLiqHeight={ratio=>changeLiqSettings({...liqSettings,height:ratio})} whales={Boolean(state.tools['Whale Trades'])} whaleSettings={whaleSettings} pressure={Boolean(state.tools['Price Pressure'])&&mobile} pressureSettings={ppSettings} onPressureChange={changePpSettings} flowRadar={Boolean(state.tools['Flow Radar'])} flowBars={state.tools['Control & Attack bars']!==false} flowSettings={fbSettings} onFlowChange={changeFbSettings} onCvdHeight={ratio=>changeCvdSettings({...cvdSettings,height:ratio})} whaleFeedHost={feedOn&&floatOn('Whale feed')?feedHost:null}/>)} {showBookDebug&&!isFx&&!floatOn('Book debug')&&<BookDebug spec={activeSpec}/>}{!mobile&&<ToolWindowLayer wm={wm} setWm={setWm} open={windows} subtitle={`${active.symbol} · ${listSource==='bybit'?'Bybit':'Binance'}`} onDock={closeWindow} onClose={closeWindow}/>}</div>{restored&&!isFx&&activeSpec&&domOn&&!floatOn('DOM')&&<DomLadder key={active.symbol} symbol={active.symbol} spec={activeSpec} bridge={bridge} mobile={mobile} onClose={()=>setState(s=>({...s,tools:{...s.tools,DOM:false}}))}/>}</div>
+        <div className="flex min-h-0 flex-1"><div ref={chartRevealRef} className="relative min-h-0 min-w-0 flex-1">{restored&&activeSpec&&(heatmapOn&&!floatOn('Heatmap')?<Heatmap key={active.symbol} symbol={active.symbol} spec={activeSpec} bridge={bridge} historySource={mode==='binance'||mode==='bybit'?mode:listSource} mobile={mobile}/>:<PriceChart key={active.symbol} symbol={active.symbol} minutes={active.minutes} theme={state.theme} priceFormat={activeSpec} bridge={bridge} mobile={mobile} volumeProfile={Boolean(state.tools['Volume Profile'])} profileSettings={profileSettings} source={listSource} candleTimer footprint={Boolean(state.tools['Footprint'])} footprintSettings={footprintSettings} cvd={Boolean(state.tools['CVD'])} cvdSettings={cvdSettings} liquidations={Boolean(state.tools['Liquidations'])} liqSettings={liqSettings} onLiqHeight={ratio=>changeLiqSettings({...liqSettings,height:ratio})} whales={Boolean(state.tools['Whale Trades'])} whaleSettings={whaleSettings} pressure={Boolean(state.tools['Price Pressure'])&&mobile} pressureSettings={ppSettings} onPressureChange={changePpSettings} flowRadar={Boolean(state.tools['Flow Radar'])} flowBars={state.tools['Control & Attack bars']!==false} flowSettings={fbSettings} onFlowChange={changeFbSettings} onCvdHeight={ratio=>changeCvdSettings({...cvdSettings,height:ratio})} whaleFeedHost={feedOn&&floatOn('Whale feed')?feedHost:null}/>)} {showBookDebug&&!floatOn('Book debug')&&<BookDebug spec={activeSpec}/>}{!mobile&&<ToolWindowLayer wm={wm} setWm={setWm} open={windows} subtitle={`${active.symbol} · ${listSource==='bybit'?'Bybit':'Binance'}`} onDock={closeWindow} onClose={closeWindow}/>}</div>{restored&&activeSpec&&domOn&&!floatOn('DOM')&&<DomLadder key={active.symbol} symbol={active.symbol} spec={activeSpec} bridge={bridge} mobile={mobile} onClose={()=>setState(s=>({...s,tools:{...s.tools,DOM:false}}))}/>}</div>
       </main>
     </div>
     {showFootprintSettings&&activeSpec&&<FootprintSettingsPanel settings={footprintSettings} onChange={changeFootprintSettings} onClose={()=>setShowFootprintSettings(false)} mobile={mobile} theme={state.theme} source={listSource} symbol={active.symbol} tick={activeSpec.minMove} minutes={active.minutes}/>}
@@ -298,19 +283,3 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   </div>;
 }
 
-function FxLast({ symbol, quotes, specs }: { symbol: string; quotes: React.MutableRefObject<Record<string, Quote>>; specs: Record<string, PriceSpec> }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => { const render = () => { const q = quotes.current[symbol], sp = specs[symbol]; if (ref.current) ref.current.textContent = q && sp ? q.price.toFixed(sp.precision) : '—'; }; render(); const id = setInterval(render, 1000); return () => clearInterval(id); }, [symbol, quotes, specs]);
-  return <span ref={ref} data-testid="fx-last" className="text-sm font-semibold tabular-nums">—</span>;
-}
-function ForexBadges({ isFx, note }: { isFx: boolean; note: string }) {
-  const [closed, setClosed] = useState(false);
-  useEffect(() => { const f = () => setClosed(marketClosed(Date.now() / 1000)); f(); const id = setInterval(f, 60_000); return () => clearInterval(id); }, []);
-  return <>{isFx && closed && <span className="rounded border border-t-border px-1.5 py-0.5 text-[10px] text-t-muted">Market closed</span>}{isFx && note && <span data-testid="fx-note" className="text-[10px] text-t-muted">{note}</span>}</>;
-}
-function ModeSwitch() {
-  return <div className="flex rounded-md border border-t-border p-0.5 text-xs"><Link to="/terminal" className="rounded px-2 py-1 text-t-muted hover:bg-t-border/50">Futures</Link><span className="rounded bg-t-accent px-2 py-1 font-semibold text-t-accent-fg">Forex</span></div>;
-}
-function FxUnavailable({ tools, onGold }: { tools: string[]; onGold: () => void }) {
-  return <div role="note" className="absolute right-3 top-3 z-20 w-[min(20rem,calc(100%-1.5rem))] rounded-md border border-t-border bg-t-panel/95 p-3 text-xs shadow-lg"><p className="font-semibold">{tools.join(', ')}</p><p className="mt-1 text-t-muted">{FX_UNAVAILABLE}</p><Button size="sm" onClick={onGold} className="btn-accent mt-2">Open XAUUSD (full tools)</Button></div>;
-}

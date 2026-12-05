@@ -130,7 +130,7 @@ function RootComponent() {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (event === "SIGNED_OUT") {
         const path = window.location.pathname;
-        if (!wasManualSignOut() && /^\/(terminal|forex|admin)(\/|$)/.test(path)) {
+        if (!wasManualSignOut() && /^\/(terminal|admin)(\/|$)/.test(path)) {
           void router.navigate({ to: "/login", search: { reason: "expired", returnTo: path + window.location.search }, replace: true });
         }
         return;
