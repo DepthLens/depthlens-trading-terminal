@@ -18,7 +18,11 @@ export const TOOL_GROUPS: { title: string; rows: ToolRow[] }[] = [
   { title: 'Pressure & flow', rows: [
     { id: 'Price Pressure', name: 'Price Pressure', desc: 'Who is pushing price right now' },
   ] },
-  { title: 'Derivatives', rows: [{ id: 'Liquidations', name: 'Liquidations', desc: 'Forced closes of leveraged positions' }] },
+  { title: 'Derivatives', rows: [
+    { id: 'Liquidations', name: 'Liquidations', desc: 'Forced closes of leveraged positions' },
+    { id: 'Funding Rate', name: 'Funding Rate', desc: 'Live funding, mark/index and next settlement' },
+    { id: 'Open Interest', name: 'Open Interest', desc: 'Open contracts now and over time' },
+  ] },
   { title: 'Setups', rows: [{ id: 'Flow Radar', name: 'Flow Radar', desc: 'Context markers from order flow' }] },
 ];
 export function filterGroups(query: string) {

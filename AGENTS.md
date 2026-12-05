@@ -35,4 +35,4 @@
 - Auth gate: `src/routes/_authenticated/`; beta/admin changes only via SQL functions so users can't self-escalate.
 - No Forex terminal: TerminalView is the single crypto futures terminal (no forex prop); TradFi perpetuals like XAUUSDT live in its normal pair list. Removed by user request.
 - Heatmap time navigation builds a time-linear grid via browser-safe `buildNavColumns` from the live buffer plus fixed-size recorded pages (`loadRecordedPage`, cached, failures never cached); empty slots stay blank so missing history is never invented.
-- Candle countdown and Control & Attack bars are removed from the terminal (TerminalView passes candleTimer={false}, flowBars={false}); FlowBars code stays only for /pressure. Why: user request.
+- Candle countdown is permanently on (no toggle); Control & Attack bars stay removed (flowBars={false}); FlowBars code stays only for /pressure. Why: user request.
