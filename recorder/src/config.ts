@@ -2,6 +2,8 @@
 export type Config = {
   r2: { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string; endpoint: string };
   prefix: string;
+  /** Optional comma-separated override of the recorded pairs (RECORD_PAIRS); empty means the fixed defaults. */
+  recordPairs: string;
   port: number;
   binanceRest: string;
   depthWs: string;
@@ -25,6 +27,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       endpoint: v('R2_ENDPOINT') || `https://${accountId}.r2.cloudflarestorage.com`,
     },
     prefix: v('R2_PREFIX') || 'depthlens',
+    recordPairs: v('RECORD_PAIRS'),
     port: Number.isFinite(port) && port > 0 ? port : 8080,
     // Public Binance USD-M endpoints (no keys). Depth lives on /public, trades on /market.
     binanceRest: v('BINANCE_REST') || 'https://fapi.binance.com',

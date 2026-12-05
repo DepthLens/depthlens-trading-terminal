@@ -3,7 +3,7 @@ import { loadConfig } from './config.js';
 import { startHealthServer } from './health.js';
 import { errText, log } from './log.js';
 import { PairRecorder } from './pair-recorder.js';
-import { diffPairs, selectPairs, type ExchangeSymbol, type Ticker } from './pairs.js';
+import { parseConfiguredPairs, resolveActivePairs, type ExchangeSymbol } from './pairs.js';
 import { getJson } from './rest.js';
 import { planRetention, RETENTION_DAYS } from './retention.js';
 import { dailyAtUtc } from './scheduler.js';
@@ -21,33 +21,24 @@ const uploads = new UploadQueue(store, cfg.prefix);
 const buffers = new HourBuffers();
 const recorders = new Map<string, PairRecorder>();
 const startedAt = Date.now();
-let lastPairRefresh: { at: string; pairs: string[] } | null = null;
+let pairSet: { at: string; source: string; configured: string[]; recording: string[]; unavailable: string[] } | null = null;
 let lastRetention: { at: string; cutoff: string; deletedObjects: number } | null = null;
 let stopping = false;
 
 const onSnapshot = (symbol: string, snap: Parameters<HourBuffers['add']>[1]) => buffers.add(symbol, snap);
 
-async function refreshPairs(): Promise<void> {
-  const [info, tickers] = await Promise.all([
-    getJson<{ symbols: ExchangeSymbol[] }>(cfg.binanceRest, '/fapi/v1/exchangeInfo', 1),
-    getJson<Ticker[]>(cfg.binanceRest, '/fapi/v1/ticker/24hr', 40),
-  ]);
-  const next = selectPairs(info.symbols, tickers);
-  if (next.length < 10) throw new Error(`pair selection returned only ${next.length} pairs; keeping the current set`);
-  const { added, removed } = diffPairs(recorders.keys(), next);
-  for (const symbol of removed) {
-    recorders.get(symbol)?.stop();
-    recorders.delete(symbol);
-    log.info('pair left the recorded set (stored history kept)', { symbol });
-  }
-  for (const [i, symbol] of added.entries()) {
+async function startPairs(): Promise<void> {
+  const desired = parseConfiguredPairs(cfg.recordPairs);
+  const info = await getJson<{ symbols: ExchangeSymbol[] }>(cfg.binanceRest, '/fapi/v1/exchangeInfo', 1);
+  const { active, unavailable } = resolveActivePairs(desired, info.symbols);
+  for (const symbol of unavailable) log.warn('configured pair is not trading on Binance USD-M futures; skipping', { symbol });
+  for (const [i, symbol] of active.entries()) {
     const r = new PairRecorder(symbol, cfg, onSnapshot);
     recorders.set(symbol, r);
-    setTimeout(() => { if (recorders.get(symbol) === r) r.start(); }, i * 300); // spread depth snapshot requests
-    log.info('pair entered the recorded set', { symbol });
+    setTimeout(() => { if (!stopping) r.start(); }, i * 300); // spread depth snapshot requests
   }
-  lastPairRefresh = { at: new Date().toISOString(), pairs: next };
-  log.info('recorded set', { pairs: next, added, removed });
+  pairSet = { at: new Date().toISOString(), source: cfg.recordPairs ? 'RECORD_PAIRS' : 'default', configured: desired, recording: active, unavailable };
+  log.info('recorded set (fixed for this run)', { source: pairSet.source, count: active.length, pairs: active, unavailable });
 }
 
 async function runRetention(): Promise<void> {
@@ -62,8 +53,8 @@ async function runRetention(): Promise<void> {
 
 async function startPairsWithRetry(): Promise<void> {
   for (let attempt = 0; !stopping; attempt++) {
-    try { await refreshPairs(); return; }
-    catch (e) { log.error('initial pair selection failed, retrying', { error: errText(e) }); await new Promise(r => setTimeout(r, Math.min(60_000, 5000 * 2 ** attempt))); }
+    try { await startPairs(); return; }
+    catch (e) { log.error('could not read Binance pair list, retrying', { error: errText(e) }); await new Promise(r => setTimeout(r, Math.min(60_000, 5000 * 2 ** attempt))); }
   }
 }
 
@@ -91,13 +82,12 @@ const server = startHealthServer(cfg.port, () => {
       freshPairs: fresh,
       openHours: buffers.stats(),
       uploads: uploads.status(),
-      lastPairRefresh, lastRetention,
+      pairSet, lastRetention,
       pairs,
     },
   };
 });
 
-const cancelPairs = dailyAtUtc(0, 5, 'pair refresh', refreshPairs);
 const cancelRetention = dailyAtUtc(1, 0, 'retention', runRetention);
 const firstRetention = setTimeout(() => runRetention().catch(e => log.error('retention failed', { error: errText(e) })), 60_000);
 
@@ -108,7 +98,7 @@ async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   log.info('shutting down, writing open hours', { signal });
-  clearInterval(loop); clearTimeout(firstRetention); cancelPairs(); cancelRetention();
+  clearInterval(loop); clearTimeout(firstRetention); cancelRetention();
   for (const r of recorders.values()) r.stop();
   for (const batch of buffers.takeAll()) uploads.enqueue(batch);
   const done = await uploads.drain(25_000);

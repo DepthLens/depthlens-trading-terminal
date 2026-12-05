@@ -6,9 +6,11 @@ and this folder deploys on its own (Railway, Docker).
 
 ## What it records
 
-- **Pairs:** the 18 USDT perpetuals with the highest 24-hour quote volume, plus **XAUUSDT** and **XAGUSDT**
-  always, 20 in total. The set is chosen at start-up and refreshed daily at 00:05 UTC. A pair that leaves the set
-  stops being recorded; what is already stored is kept (and later expires through normal retention).
+- **Pairs:** a fixed list of 20 — BTCUSDT, ETHUSDT, SOLUSDT, ZECUSDT, XRPUSDT, HYPEUSDT, DOGEUSDT, BNBUSDT,
+  NEARUSDT, SUIUSDT, MNTUSDT, ADAUSDT, STRKUSDT, ENAUSDT, 1000PEPEUSDT, LINKUSDT, UNIUSDT, WLDUSDT, XAUUSDT, XAGUSDT.
+  Set the optional `RECORD_PAIRS` variable (comma-separated) to record a different list instead. The set is read
+  once at start-up and never changes while the service runs; nothing is chosen by volume. A listed symbol that
+  Binance USD-M does not currently trade is logged as a warning and skipped; the rest keep recording.
 - **Every 5 seconds, per pair**, one snapshot in the exact shape the web app's recorded history already reads
   (`RecordedSnapshot` in `src/lib/heatmap-recorded.ts`):
 
@@ -105,7 +107,7 @@ npm test                    # offline tests: grid, trade aggregation, hourly gro
 4. Variables → add `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (and optionally
    `R2_PREFIX`). Do not set `PORT`; Railway provides it.
 5. Keep **one replica**. Two replicas would record the same pairs twice and race on the same hour files.
-6. Deploy. The health check uses `/health`; logs are one JSON line per event (search e.g. `"pair entered"`,
+6. Deploy. The health check uses `/health`; logs are one JSON line per event (search e.g. `"recorded set"`,
    `"hour uploaded"`, `"retention deleted day"`).
 
 For the R2 bucket, choose the **Asia-Pacific** location hint so uploads from Singapore stay short.
