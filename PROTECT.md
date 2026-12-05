@@ -119,3 +119,6 @@ After every change, add any new feature to the list in section 1.
 - Memberships/Admin: /admin (server-checked is_admin, owner email only), plans Free/Weekly/15 Days/Monthly, paid tools locked with Upgrade for Free/expired, real plan label in Tools, plan line in profile menu/modal, 3-day ending notice.
 - First page: word-by-word headline, pulsing Open Terminal with hover sweep, live BTC/ETH/XAU price strip with up/down flashes, staggered tool reveals with side slide and tilt, counting stats, top progress line, sticky darkening header; all off for reduced motion.
 - Landing hero: copy (badge, headline, supporting line) → terminal-window product view (title bar with BTCUSDT/1m/live price/DEMO DATA, timeframe + tool strip, drawing rail, status footer) → Open Terminal / Explore the tools → Feeds/Data/Setup spec row; on phones it stacks in exactly that order. Hero motion: lp-rise reveals, one-time console rise and desktop mouse tilt.
+
+## 4. Standalone recorder
+- `recorder/` is a separate service (Railway → Cloudflare R2). It is never imported by, built with or bundled into the web app; its credentials live only in Railway environment variables. Run its own tests with `cd recorder && npm test`.
