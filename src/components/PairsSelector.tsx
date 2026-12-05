@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { MarketList } from '@/components/MarketList';
-import type { PriceSpec, Quote } from '@/lib/market-data';
+import { matchesMarket, type PriceSpec, type Quote } from '@/lib/market-data';
 
 /** Two overlapping coins with a small swap arrow — the Pairs mark. */
 export function PairsIcon({ className = 'size-4' }: { className?: string }) {
@@ -12,10 +12,10 @@ export function PairsIcon({ className = 'size-4' }: { className?: string }) {
   </svg>;
 }
 
-type Props = { pairs: string[]; quotes: MutableRefObject<Record<string, Quote>>; specs: Record<string, PriceSpec>; active: string; status: string; select: (s: string) => void; query: string; setQuery: (q: string) => void; onEnter: (e: React.KeyboardEvent<HTMLInputElement>) => void; forex: boolean; mobile: boolean };
+type Props = { pairs: string[]; quotes: MutableRefObject<Record<string, Quote>>; specs: Record<string, PriceSpec>; labels: Record<string, string>; active: string; status: string; select: (s: string) => void; query: string; setQuery: (q: string) => void; onEnter: (e: React.KeyboardEvent<HTMLInputElement>) => void; forex: boolean; mobile: boolean };
 
 /** Yellow Pairs button that morphs into a search box with the pairs list floating below it. */
-export function PairsSelector({ pairs, quotes, specs, active, status, select, query, setQuery, onEnter, forex, mobile }: Props) {
+export function PairsSelector({ pairs, quotes, specs, labels, active, status, select, query, setQuery, onEnter, forex, mobile }: Props) {
   const [open, setOpen] = useState(false), [shown, setShown] = useState(false), [leaving, setLeaving] = useState(false);
   const root = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open) { setShown(true); setLeaving(false); return; } if (!shown) return; setLeaving(true); const t = setTimeout(() => { setShown(false); setLeaving(false); }, 200); return () => clearTimeout(t); }, [open]);
@@ -35,7 +35,7 @@ export function PairsSelector({ pairs, quotes, specs, active, status, select, qu
     if (e.key !== 'Enter') return;
     onEnter(e); if (forex && query.includes('/')) { setOpen(false); return; }
     const q = query.trim().toUpperCase().replace('/', ''); if (!q) return;
-    const hit = pairs.find(p => p.replace('/', '') === q) ?? pairs.find(p => p.replace('/', '').startsWith(q)) ?? pairs.find(p => p.replace('/', '').includes(q));
+    const hit = pairs.find(p => p.replace('/', '') === q) ?? pairs.find(p => p.replace('/', '').startsWith(q)) ?? pairs.find(p => p.replace('/', '').includes(q)) ?? pairs.find(p => matchesMarket(p, labels[p], q));
     if (hit) pick(hit);
   };
   const width = mobile ? 'w-[calc(100vw-1rem)]' : 'w-72';
@@ -51,7 +51,7 @@ export function PairsSelector({ pairs, quotes, specs, active, status, select, qu
     </div>
     {shown && <div role="dialog" aria-label="Pairs" className={`${leaving ? 'ps-out' : 'ps-in'} absolute ${mobile ? 'right-0' : 'left-0'} top-full z-40 mt-1 flex max-h-[60vh] ${width} flex-col overflow-hidden rounded-md border border-t-border bg-t-panel shadow-2xl ${mobile ? 'h-[70vh] max-h-[70vh]' : 'h-[60vh]'}`}>
       <div className="flex items-center justify-between px-3 py-2 text-[10px] uppercase text-t-muted"><span>{forex ? 'Forex & Gold' : 'USDT Futures'}</span><span>{pairs.length} pairs</span></div>
-      <MarketList pairs={pairs} quotes={quotes} specs={specs} query={query} active={active} status={status} select={pick}/>
+      <MarketList pairs={pairs} quotes={quotes} specs={specs} labels={labels} query={query} active={active} status={status} select={pick}/>
     </div>}
   </div>;
 }

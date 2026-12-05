@@ -51,7 +51,7 @@ import { ForexChart } from '@/components/ForexChart';
 import { FX_STORAGE_KEY, FX_WM_KEY, FX_TFS, GOLD, GOLD_NOTE, FX_UNAVAILABLE, isSpotFx, fxTf, fxInitial, restoreForexState, fxQuote } from '@/lib/forex-terminal';
 import { FOREX_PAIRS, POPULAR_FX, marketClosed, normalizePair, priceDigits } from '@/lib/forex-data';
 import { supabase } from '@/integrations/supabase/client';
-import { priceSpec, type Market, type PriceSpec, type Quote } from '@/lib/market-data';
+import { isListedPerpetual, marketLabel, priceSpec, type ExchangeSymbol, type PriceSpec, type Quote } from '@/lib/market-data';
 const TFS=[{label:'1m',min:1},{label:'5m',min:5},{label:'10m',min:10},{label:'15m',min:15},{label:'30m',min:30},{label:'1h',min:60},{label:'4h',min:240},{label:'1d',min:1440}];
 
 export function TerminalView({ forex = false }: { forex?: boolean }) {
@@ -71,7 +71,7 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
   const stateKey=forex?FX_STORAGE_KEY:STORAGE_KEY,wmKey=forex?FX_WM_KEY:WM_KEY;
   const [restored,setRestored]=useState(false);
   const [pairs,setPairs]=useState<string[]>([]);
-  const [priceSpecs,setPriceSpecs]=useState<Record<string,PriceSpec>>({});
+  const [priceSpecs,setPriceSpecs]=useState<Record<string,PriceSpec>>({});const [pairLabels,setPairLabels]=useState<Record<string,string>>({});
   const quotes=useRef<Record<string,Quote>>({});
   const bridge=useRef<TradeBridge>({latest:null,receive:null});
   const [query,setQuery]=useState('');
@@ -143,9 +143,9 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
     const load=async()=>{try{
       const r=await fetch('https://fapi.binance.com/fapi/v1/exchangeInfo',{signal:abort.signal});if(!r.ok)throw new Error();
       const d=await r.json();if(!Array.isArray(d.symbols))throw new Error();
-      const markets: Market[]=d.symbols.filter((s:{quoteAsset:string;contractType:string;status:string})=>s.quoteAsset==='USDT'&&s.contractType==='PERPETUAL'&&s.status==='TRADING');
-      const keep=forex?(d.symbols as Market[]).filter(m=>m.symbol===GOLD):markets;
-      setPriceSpecs(Object.fromEntries(keep.map(m=>[m.symbol,priceSpec(m)])));setPairs(forex?[GOLD,...FOREX_PAIRS,...POPULAR_FX]:keep.map(m=>m.symbol));setPairStatus('');
+      const markets:ExchangeSymbol[]=(d.symbols as ExchangeSymbol[]).filter(isListedPerpetual);
+      const keep=forex?(d.symbols as ExchangeSymbol[]).filter(m=>m.symbol===GOLD):markets;
+      setPriceSpecs(Object.fromEntries(keep.map(m=>[m.symbol,priceSpec(m)])));setPairLabels(Object.fromEntries(keep.map(m=>[m.symbol,marketLabel(m)]).filter(([,l])=>l)));setPairs(forex?[GOLD,...FOREX_PAIRS,...POPULAR_FX]:keep.map(m=>m.symbol));setPairStatus('');
     }catch{if(!abort.signal.aborted){setPairStatus('Markets unavailable · retrying');retry=setTimeout(load,5000);}}};void load();
 
     const stop=marketStream('wss://fstream.binance.com/market/ws/!miniTicker@arr',data=>{
@@ -271,11 +271,11 @@ export function TerminalView({ forex = false }: { forex?: boolean }) {
             {(isFx?FX_TFS:TFS).map(t=><Button key={t.label} variant="ghost" size="sm" aria-pressed={active.minutes===t.min} onClick={()=>timeframe(t.min)} className={`h-10 shrink-0 px-3 text-sm ${active.minutes===t.min?'btn-accent':control}`}>{t.label}</Button>)}
             {!isFx&&<Button variant="ghost" size="sm" aria-expanded={showCustom} onClick={()=>{setCustom(String(active.minutes));setShowCustom(s=>!s);}} className={`h-10 shrink-0 text-sm ${!TFS.some(t=>t.min===active.minutes)?'bg-t-accent text-t-bg':control}`}>{!TFS.some(t=>t.min===active.minutes)?`${active.minutes}m · Custom`:'Custom'}<ChevronDown/></Button>}
           </div>
-          <div className="ml-1"><PairsSelector pairs={listPairs} quotes={quotes} specs={listSpecs} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} onEnter={searchEnter} forex={forex} mobile={mobile}/></div>
+          <div className="ml-1"><PairsSelector pairs={listPairs} quotes={quotes} specs={listSpecs} labels={pairLabels} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} onEnter={searchEnter} forex={forex} mobile={mobile}/></div>
           {toolsPanel}{editPanel}
         </div>{showCustom&&<div className="shrink-0 border-b border-t-border px-2 py-1">{customForm}</div>}</>:<>
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-t-border px-2 py-2">
-          <div className="mr-1"><PairsSelector pairs={listPairs} quotes={quotes} specs={listSpecs} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} onEnter={searchEnter} forex={forex} mobile={mobile}/></div>
+          <div className="mr-1"><PairsSelector pairs={listPairs} quotes={quotes} specs={listSpecs} labels={pairLabels} active={active.symbol} status={pairStatus} select={select} query={query} setQuery={setQuery} onEnter={searchEnter} forex={forex} mobile={mobile}/></div>
           {(isFx?FX_TFS:TFS).map(t=><Button key={t.label} variant="ghost" size="sm" aria-pressed={active.minutes===t.min} onClick={()=>timeframe(t.min)} className={`px-2.5 ${active.minutes===t.min?'btn-accent':control}`}>{t.label}</Button>)}
           {!isFx&&<Button variant="ghost" size="sm" aria-expanded={showCustom} onClick={()=>{setCustom(String(active.minutes));setShowCustom(s=>!s);}} className={!TFS.some(t=>t.min===active.minutes)?'bg-t-accent text-t-bg':control}>{!TFS.some(t=>t.min===active.minutes)?`${active.minutes}m · Custom`:'Custom'}<ChevronDown/></Button>}
         <div className="flex shrink-0 items-center gap-2 px-2">

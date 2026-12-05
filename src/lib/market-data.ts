@@ -11,6 +11,29 @@ export function priceSpec(market: Market): PriceSpec {
 export function formatPrice(price: number, spec: PriceSpec): string {
   return price.toLocaleString('en-US', { minimumFractionDigits: spec.precision, maximumFractionDigits: spec.precision });
 }
+/** Binance exchangeInfo symbol fields used to build the pair list. */
+export type ExchangeSymbol = Market & { quoteAsset?: string; status?: string; contractType?: string; deliveryDate?: number; baseAsset?: string; underlyingType?: string };
+// Binance gives perpetuals (crypto and TradFi alike) a placeholder delivery date in the year 2100.
+const NO_EXPIRY = 4_000_000_000_000;
+/** USDT-settled, currently trading and perpetual, whatever its category or exact contract-type value. */
+export function isListedPerpetual(s: ExchangeSymbol): boolean {
+  if (s.quoteAsset !== 'USDT' || s.status !== 'TRADING') return false;
+  const type = (s.contractType ?? '').toUpperCase();
+  if (/QUARTER|MONTH|DELIVER/.test(type)) return false;
+  const delivery = Number(s.deliveryDate);
+  return type.includes('PERPETUAL') || !Number.isFinite(delivery) || delivery <= 0 || delivery >= NO_EXPIRY;
+}
+const ASSET_NAMES: Record<string, string> = { XAU: 'Gold', XAUT: 'Tether Gold', PAXG: 'PAX Gold', XAG: 'Silver', XPT: 'Platinum', XPD: 'Palladium', COPPER: 'Copper', CL: 'WTI Crude Oil', BZ: 'Brent Crude Oil', NATGAS: 'Natural Gas', USDBRL: 'USD/BRL' };
+const CATEGORY: Record<string, string> = { COMMODITY: 'Commodity', EQUITY: 'Stock', HK_EQUITY: 'HK stock', KR_EQUITY: 'KR stock', TW_EQUITY: 'TW stock', CN_EQUITY: 'CN stock', INDEX: 'Index', FX: 'FX', PREMARKET: 'Pre-market' };
+/** Short name shown under the symbol and matched by search ('' for ordinary crypto pairs). */
+export function marketLabel(s: ExchangeSymbol): string {
+  return ASSET_NAMES[s.baseAsset ?? ''] ?? CATEGORY[s.underlyingType ?? ''] ?? '';
+}
+/** Search matches the symbol or its label, case-insensitively. */
+export function matchesMarket(symbol: string, label: string | undefined, query: string): boolean {
+  const q = query.trim().toUpperCase();
+  return !q || symbol.includes(q) || Boolean(label && label.toUpperCase().includes(q));
+}
 const PINNED = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT'];
 export function sortMarkets(pairs: string[], quotes: Record<string, Quote>): string[] {
   return [...pairs].sort((a, b) => {

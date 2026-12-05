@@ -13,7 +13,7 @@
 - Keep chart aggregation in browser-safe `chart-data.ts` and WebSocket lifecycle in `market-stream.ts` so rules are testable and all sockets clean up on tab changes.
 - The module-level connection manager is the sole WebSocket owner, serializes close handshakes and enforces exchange/purpose and global limits; this prevents leaks across effects and hot reload.
 - live-price.ts owns the trade sessions (Binance aggTrade, Bybit publicTrade), clock-corrected latency stats and Auto source selection (Auto only); klines only correct closed candles, so the live price comes from trades alone.
-- Keep exchange price formatting and pinned quote-volume sorting in browser-safe `market-data.ts`; chart bars contain only OHLC so no volume indicator data is maintained.
+- Price formatting, pinned sorting and the perpetual filter (any contractType) live in browser-safe `market-data.ts`; chart bars are OHLC only.
 - LiveQuote owns the active trade connection and a ref bridge to PriceChart; apply every trade before animation-frame painting and never put live price or OHLC in page state, to isolate high-frequency work.
 - MarketList virtualizes fixed-height rows via market-list.ts and reads ticker refs once per second in its own component, so quote updates cannot rerender the terminal or chart.
 - order-book.ts owns the single active liquidity book and sequence recovery; optional topics multiplex through the existing active exchange socket, except Binance depth, which the manager routes to one lazily-opened `binance:book` socket because Binance serves trades/klines only on `/market` and depth only on the public endpoint. Book diagnostics rerender only their own panel.

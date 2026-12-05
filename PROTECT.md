@@ -10,7 +10,7 @@ Read this file before any change. It applies to every future request.
 - Footprint empty columns keep the cluster width with dashed outlines, a small candle and width-gated no-data text; 1px gaps, minimum 12% volume bars, bold imbalance text with dark shadow. Fit 110px only on enable/timeframe/explicit Fit, never unrelated render or manual zoom; settings show coverage minutes and source.
 - Live price in the top bar with status dot; source is always Auto in the background (no visible selector; Binance vs Bybit latency compared, faster one used, re-checked every 60s); an open but silent source shows amber "No trades from <source> yet" instead of red Offline.
 - WebSocket connection manager (max 3 open sockets, failover, exponential backoff)
-- Pair list with search (pinned BTC/ETH/BNB, sorted by 24h volume), prices follow the active source
+- Pair list with search (pinned BTC/ETH/BNB, sorted by 24h volume), prices follow the active source; lists every USDT perpetual that is trading, crypto and TradFi alike (Gold XAUUSDT, Silver XAGUSDT, stocks, commodities, FX, indices) via `isListedPerpetual` (no single contract-type value; dated futures excluded); TradFi rows show a name such as "Gold · Perp" (XAUTUSDT stays "Tether Gold") and search matches symbol or name
 - Chrome-style pair tabs (max 10, per-tab timeframe, persisted)
 - Timeframes (1m–1d) and Custom timeframe
 - Candle chart: live candle, OHLC legend, magnet crosshair, Zoom In, Zoom Out, Reload in one dock centred near the bottom of the chart on desktop and phone (Forex spot chart too)
