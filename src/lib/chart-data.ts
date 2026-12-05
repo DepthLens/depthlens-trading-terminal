@@ -31,14 +31,20 @@ export function historyBase(minutes: number): number {
 }
 export type HistoryRequest = { interval: string; endTime: number; limit: number; aligning: boolean; startTime?: number };
 /** Next older page before the oldest loaded raw bar; an unaligned edge is first filled with 1m bars up to the base boundary. */
-export function olderHistoryRequest(oldest: number, minutes: number): HistoryRequest {
+export function olderHistoryRequest(oldest: number, minutes: number, maxLimit = 1500): HistoryRequest {
   const base = historyBase(minutes), baseMs = base * MINUTE_MS;
-  if (oldest % baseMs !== 0) return { interval: '1m', startTime: Math.floor(oldest / baseMs) * baseMs, endTime: oldest - 1, limit: 1500, aligning: true };
-  return { interval: NATIVE[base] ?? '1m', endTime: oldest - 1, limit: NATIVE[minutes] ? 1000 : 1500, aligning: false };
+  if (oldest % baseMs !== 0) return { interval: '1m', startTime: Math.floor(oldest / baseMs) * baseMs, endTime: oldest - 1, limit: Math.min(1500, maxLimit), aligning: true };
+  return { interval: NATIVE[base] ?? '1m', endTime: oldest - 1, limit: Math.min(NATIVE[minutes] ? 1000 : 1500, maxLimit), aligning: false };
 }
 export function historyRequestUrl(symbol: string, req: HistoryRequest): string {
   const start = req.startTime === undefined ? '' : `&startTime=${req.startTime}`;
   return `https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${req.interval}&limit=${req.limit}${start}&endTime=${req.endTime}`;
+}
+const BYBIT_INTERVAL: Record<string, string> = { '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1h': '60', '4h': '240', '1d': 'D' };
+/** Same request on Bybit linear klines (max 1000 per page; build the request with maxLimit 1000). */
+export function bybitHistoryRequestUrl(symbol: string, req: HistoryRequest): string {
+  const start = req.startTime === undefined ? '' : `&start=${req.startTime}`;
+  return `https://api.bybit.com/v5/market/kline?category=linear&symbol=${symbol}&interval=${BYBIT_INTERVAL[req.interval] ?? '1'}&limit=${req.limit}${start}&end=${req.endTime}`;
 }
 /** The exchange has nothing older: an aligning fill found no bars, or a page came back short. */
 export function reachedHistoryStart(req: HistoryRequest, received: number): boolean {

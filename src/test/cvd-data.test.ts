@@ -38,7 +38,7 @@ describe('CVD exact exchange and pane rules',()=>{
     const b=aggregateDeltas([deltaBar(0,10,1),deltaBar(60000,-20,-2),deltaBar(120000,15,1.5)],5)[0];
     expect(b).toMatchObject({quote:5,quoteHigh:10,quoteLow:-10,path:true});
   });
-  it('history is capped at six pages of 1500',()=>{expect(CVD_PAGE_LIMIT).toBe(6);expect(CVD_PAGE_SIZE).toBe(1500);});
+  it('history pages back in 1500-candle pages with no fixed cap',()=>{expect(CVD_PAGE_LIMIT).toBe(Infinity);expect(CVD_PAGE_SIZE).toBe(1500);});
   it('pane defaults are 22 percent desktop and 25 percent mobile, minimum 90px',()=>{
     expect(cvdPaneHeight(1000,false,null)).toBe(220);expect(cvdPaneHeight(1000,true,null)).toBe(250);expect(cvdPaneHeight(300,false,null)).toBe(90);
   });

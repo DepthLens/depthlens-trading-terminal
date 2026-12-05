@@ -1,7 +1,7 @@
 import type { LivePrice } from './live-price';
 import { aggregateDeltas, binanceDelta, deltaBar, klineDelta, cvdInterval, CVD_PAGE_LIMIT, CVD_PAGE_SIZE, type DeltaBar } from './cvd-data';
 
-type BinanceEntry = { bars: Map<number, DeltaBar>; pages: number; exhausted: boolean; pending: Promise<void> | null; error: string; pauseUntil: number; revision: Map<number, number> };
+type BinanceEntry = { bars: Map<number, DeltaBar>; pages: number; exhausted: boolean; pending: Promise<void> | null; error: string; pauseUntil: number; revision: Map<number, number>; earliest: number };
 const binance = new Map<string, BinanceEntry>();
 const listeners = new Set<() => void>();
 export function subscribeCvd(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
@@ -9,17 +9,17 @@ function notify() { for (const fn of listeners) fn(); }
 function entry(symbol: string, minutes: number) {
   const key = `${symbol}:${cvdInterval(minutes)}`;
   let e = binance.get(key);
-  if (!e) { e = { bars: new Map(), pages: 0, exhausted: false, pending: null, error: '', pauseUntil: 0, revision: new Map() }; binance.set(key, e); }
+  if (!e) { e = { bars: new Map(), pages: 0, exhausted: false, pending: null, error: '', pauseUntil: 0, revision: new Map(), earliest: Infinity }; binance.set(key, e); }
   return e;
 }
 // Six successful/attempted pages maximum per pair/native interval, shared across toggles.
 export async function loadBinanceCvd(symbol: string, minutes: number, from = Date.now(), to?: number): Promise<void> {
   const e = entry(symbol, minutes);
-  if (e.pending) { await e.pending; if (e.pages < CVD_PAGE_LIMIT && !e.exhausted && Math.min(...e.bars.keys()) > from) return loadBinanceCvd(symbol, minutes, from, to); return; }
+  if (e.pending) { await e.pending; if (e.pages < CVD_PAGE_LIMIT && !e.exhausted && e.earliest > from) return loadBinanceCvd(symbol, minutes, from, to); return; }
   if (e.pauseUntil > Date.now()) return;
   const run = async () => {
     while (e.pages < CVD_PAGE_LIMIT && !e.exhausted) {
-      const earliest = e.bars.size ? Math.min(...e.bars.keys()) : Infinity;
+      const earliest = e.earliest;
       if (earliest <= from) break;
       const end = Number.isFinite(earliest) ? earliest - 1 : to;
       const revisions = new Map(e.revision);
@@ -33,15 +33,15 @@ export async function loadBinanceCvd(symbol: string, minutes: number, from = Dat
           if (!Array.isArray(row)) continue;
           const b = binanceDelta(row);
           // A REST response must not replace a newer absolute WebSocket total.
-          if (b && (e.revision.get(b.time) ?? 0) === (revisions.get(b.time) ?? 0)) e.bars.set(b.time, b);
+          if (b && (e.revision.get(b.time) ?? 0) === (revisions.get(b.time) ?? 0)) { e.bars.set(b.time, b); if (b.time < e.earliest) e.earliest = b.time; }
         }
         e.error = ''; e.exhausted = rows.length < CVD_PAGE_SIZE; notify();
         if (!rows.length || from === Infinity || from >= Date.now() - 60000) break;
       } catch (error) { e.error = error instanceof Error ? error.message : 'CVD history unavailable'; notify(); break; }
     }
   };
-  e.pending = run();
-  try { await e.pending; } finally { e.pending = null; }
+  e.pending = run(); notify();
+  try { await e.pending; } finally { e.pending = null; notify(); }
 }
 export function addCvdKline(symbol: string, minutes: number, message: { k?: Parameters<typeof klineDelta>[0] }) {
   if (!message.k) return;
@@ -97,7 +97,7 @@ export function cvdData(source: 'binance' | 'bybit', symbol: string, minutes: nu
       b.quoteHigh = Math.max(b.quoteHigh, b.quote); b.quoteLow = Math.min(b.quoteLow, b.quote); b.coinHigh = Math.max(b.coinHigh, b.coin); b.coinLow = Math.min(b.coinLow, b.coin); b.path = true; minute.set(time,b);
     }
     if(e.dirty){e.minutes=[...minute.values()];e.dirty=false;}
-    return { bars: aggregateDeltas(e.minutes, minutes), error: e.error, first: e.minutes[0]?.time??null, pages: 0, limited: false };
+    return { bars: aggregateDeltas(e.minutes, minutes), error: e.error, first: e.minutes[0]?.time??null, pages: 0, limited: false, loading: false, exhausted: false };
   }
   const e = entry(symbol, minutes), base = [...e.bars.values()].sort((a,b) => a.time-b.time);
   let bars = cvdInterval(minutes) === '1m' && minutes !== 1 ? aggregateDeltas(base,minutes) : base;
@@ -111,5 +111,5 @@ export function cvdData(source: 'binance' | 'bybit', symbol: string, minutes: nu
       return { ...b, quoteHigh: Math.max(p.quoteHigh,b.quote,0), quoteLow: Math.min(p.quoteLow,b.quote,0), coinHigh: Math.max(p.coinHigh,b.coin,0), coinLow: Math.min(p.coinLow,b.coin,0), path: true };
     });
   }
-  return { bars, error: e.error, first: bars[0]?.time ?? null, pages: e.pages, limited: e.pages >= CVD_PAGE_LIMIT };
+  return { bars, error: e.error, first: bars[0]?.time ?? null, pages: e.pages, limited: e.pages >= CVD_PAGE_LIMIT, loading: e.pending !== null, exhausted: e.exhausted };
 }

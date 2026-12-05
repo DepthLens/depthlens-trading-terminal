@@ -91,7 +91,7 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
       else if(series.seriesType()==='Histogram') (series as ISeriesApi<'Histogram'>).setData(all.map(time=>{const b=times.get(time);return b?{time:time as UTCTimestamp,value:b.delta,color:b.delta>=0?api.colors.up:api.colors.down}:{time:time as UTCTimestamp};}));
       else (series as ISeriesApi<'Baseline'>).setData(all.map(time=>{const b=times.get(time);return b?{time:time as UTCTimestamp,value:b.close}:{time:time as UTCTimestamp};}));
       marks.setBars(rows);showLegend();position();
-      note.textContent=recordedNote||(source==='bybit'?`CVD since ${data.first===null?'—':new Date(data.first).toISOString().slice(11,16)} (Bybit has no taker history)${data.error?' · '+data.error:''}`:data.error||(!rows.length?'Loading CVD history…':data.limited?'CVD · Loaded history limit (6 pages)':''));
+      note.textContent=recordedNote||(source==='bybit'?`CVD since ${data.first===null?'—':new Date(data.first).toISOString().slice(11,16)} (Bybit has no taker history)${data.error?' · '+data.error:''}`:data.error||(!rows.length?'Loading CVD history…':data.loading?'Loading older CVD…':data.exhausted&&data.first!==null&&visibleFrom<data.first?'Start of available history reached':''));
       legend.dataset['recorded']=recordedNote?'1':'';
       legend.dataset['source']=source;legend.dataset['rows']=String(rows.length);legend.dataset['pages']=String(data.pages);
       host.dataset['cvdHeight']=String(pane.getHeight());

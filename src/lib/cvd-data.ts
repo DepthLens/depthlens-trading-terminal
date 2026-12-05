@@ -6,7 +6,8 @@ export type CvdUnit = 'USDT' | 'coin';
 export type CvdSettings = { anchor: CvdAnchor; mode: CvdMode; unit: CvdUnit; height: number | null };
 export const CVD_KEY = 'depthlens.cvd.v1';
 export const CVD_DEFAULT: CvdSettings = { anchor: 'Daily UTC', mode: 'Line', unit: 'USDT', height: null };
-export const CVD_PAGE_LIMIT = 6, CVD_PAGE_SIZE = 1500;
+// No fixed page cap: older pages load as the view scrolls back, until the exchange has nothing older.
+export const CVD_PAGE_LIMIT = Infinity, CVD_PAGE_SIZE = 1500;
 export const CVD_ANCHORS: CvdAnchor[] = ['Daily UTC', 'Weekly', 'Visible start', 'Continuous'];
 export const CVD_MODES: CvdMode[] = ['Line', 'Candles', 'Delta histogram'];
 export type DeltaBar = { time: number; quote: number; coin: number; quoteHigh: number; quoteLow: number; coinHigh: number; coinLow: number; path: boolean };

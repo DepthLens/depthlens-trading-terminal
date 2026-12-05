@@ -3,7 +3,7 @@
 // touches the main chart internals; tools render on it through the same api shape as the main chart.
 import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, CrosshairMode, LineStyle, type UTCTimestamp } from 'lightweight-charts';
-import { aggregate, NATIVE, type Bar } from '@/lib/chart-data';
+import { aggregate, NATIVE, bybitHistoryRequestUrl, historyRequestUrl, mergeOlderBars, olderHistoryRequest, reachedHistoryStart, upsertBar, type Bar } from '@/lib/chart-data';
 import type { TradeSource } from '@/lib/live-price';
 import type { ProfileChart } from '@/components/VolumeProfile';
 import { PricePressure } from '@/components/PricePressure';
@@ -31,7 +31,7 @@ export function toColor(el: HTMLElement, name: string) {
 
 const bybitInterval = (minutes: number) => (minutes === 1440 ? 'D' : String(minutes));
 
-async function loadKlines(symbol: string, minutes: number, source: TradeSource, signal: AbortSignal): Promise<Bar[]> {
+async function loadKlines(symbol: string, minutes: number, source: TradeSource, signal: AbortSignal): Promise<{ raw: Bar[]; bars: Bar[] }> {
   if (source === 'bybit') {
     const native = NATIVE[minutes];
     const url = `https://api.bybit.com/v5/market/kline?category=linear&symbol=${symbol}&interval=${bybitInterval(native ? minutes : 1)}&limit=1000`;
@@ -41,7 +41,7 @@ async function loadKlines(symbol: string, minutes: number, source: TradeSource, 
     const list: unknown[][] = d?.result?.list ?? [];
     if (!list.length) throw new Error('History unavailable');
     const bars = list.map(k => ({ time: Number(k[0]), open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]) })).filter(b => Number.isFinite(b.close)).reverse();
-    return native ? bars : aggregate(bars, minutes);
+    return { raw: bars, bars: native ? bars.slice() : aggregate(bars, minutes) };
   }
   const native = NATIVE[minutes];
   const r = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${native ?? '1m'}&limit=${native ? 1000 : 1500}`, { signal });
@@ -49,7 +49,7 @@ async function loadKlines(symbol: string, minutes: number, source: TradeSource, 
   const data: unknown[][] = await r.json();
   if (!Array.isArray(data) || !data.length) throw new Error('History unavailable');
   const bars = data.map(k => ({ time: Number(k[0]), open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]) })).filter(b => Number.isFinite(b.close));
-  return native ? bars : aggregate(bars, minutes);
+  return { raw: bars, bars: native ? bars.slice() : aggregate(bars, minutes) };
 }
 
 export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symbol: string; minutes: number; source: TradeSource; theme: string; onStatus?: (s: string) => void }) {
@@ -58,6 +58,7 @@ export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symb
   const [revision, setRevision] = useState(0);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
+  const [historyNote, setHistoryNote] = useState<'loading'|'start'|'error'|null>(null);
   const [settings, setSettings] = useState<PpSettings>({ ...PP_DEFAULT });
   useEffect(() => { setSettings(restorePressure(localStorage.getItem(PP_KEY))); }, []);
   const changeSettings = (next: PpSettings) => { setSettings(next); try { localStorage.setItem(PP_KEY, JSON.stringify(next)); } catch {} };
@@ -104,10 +105,66 @@ export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symb
       } catch {}
     };
     void loadPrecision();
-    let latest: Bar | undefined;
+    let latest: Bar | undefined, bars: Bar[] = [], rawBars: Bar[] = [];
+    // Scroll-back paging, same rules as the main chart: one request at a time, only at the left edge, stop at start of history.
+    let hasMore = true, loadingOlder = false, olderRetryAt = 0, note: 'loading'|'start'|'error'|null = null;
+    let noteTimer: ReturnType<typeof setTimeout> | undefined, olderRetry: ReturnType<typeof setTimeout> | undefined;
+    const showNote = (next: typeof note, hideAfter = 0) => {
+      clearTimeout(noteTimer); note = next; setHistoryNote(next);
+      if (hideAfter) noteTimer = setTimeout(() => { note = null; setHistoryNote(null); }, hideAfter);
+    };
+    setHistoryNote(null);
+    const loadOlder = async () => {
+      if (stopped || !ready || !hasMore || loadingOlder || Date.now() < olderRetryAt) return;
+      const oldest = (NATIVE[minutes] ? bars[0] : rawBars[0])?.time;
+      if (oldest === undefined) return;
+      const req = olderHistoryRequest(oldest, minutes, source === 'bybit' ? 1000 : 1500);
+      loadingOlder = true; showNote('loading');
+      try {
+        const r = await fetch(source === 'bybit' ? bybitHistoryRequestUrl(symbol, req) : historyRequestUrl(symbol, req), { signal: abort.signal });
+        if (!r.ok) throw new Error('History unavailable');
+        const d: any = await r.json();
+        const rows: unknown = source === 'bybit' ? d?.result?.list : d;
+        if (!Array.isArray(rows)) throw new Error('History unavailable');
+        if (stopped) return;
+        const older: Bar[] = rows.map((k: any) => ({ time: Number(k[0]), open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]) })).filter(b => Number.isFinite(b.time) && Number.isFinite(b.close) && b.time < oldest);
+        if (reachedHistoryStart(req, rows.length)) hasMore = false;
+        const first = bars[0];
+        if (older.length && first) {
+          let prefix: Bar[], changed = false;
+          if (NATIVE[minutes]) prefix = mergeOlderBars(older, []);
+          else {
+            rawBars = mergeOlderBars(older, rawBars);
+            const full = aggregate(rawBars, minutes);
+            prefix = full.filter(b => b.time < first.time);
+            const boundary = full.find(b => b.time === first.time);
+            if (boundary && latest && first.time < latest.time) { bars[0] = boundary; changed = true; }
+          }
+          if (prefix.length || changed) {
+            bars = prefix.concat(bars);
+            candles.setData(bars.map(b => ({ ...b, time: (b.time / 1000) as UTCTimestamp })));
+            el.dataset['candles'] = String(bars.length);
+          }
+        }
+        if (hasMore) showNote(null); else showNote('start', 4000);
+      } catch {
+        if (stopped) return;
+        olderRetryAt = Date.now() + 10000; showNote('error', 4000);
+        clearTimeout(olderRetry); olderRetry = setTimeout(checkEdge, 10000);
+      } finally { loadingOlder = false; }
+      if (!stopped && hasMore) checkEdge();
+    };
+    function checkEdge() {
+      if (stopped || !ready) return;
+      const range = chart.timeScale().getVisibleLogicalRange();
+      if (!range || range.from >= 30) return;
+      if (hasMore) void loadOlder(); else if (note !== 'start') showNote('start', 4000);
+    }
+    chart.timeScale().subscribeVisibleLogicalRangeChange(checkEdge);
     const applyBar = (b: Bar) => {
       if (stopped || !ready || !Number.isFinite(b.close)) return;
       latest = b;
+      upsertBar(bars, b);
       candles.update({ ...b, time: (b.time / 1000) as UTCTimestamp });
       el.dataset['lastClose'] = String(b.close);
       el.dataset['liveUpdates'] = String(Number(el.dataset['liveUpdates'] ?? 0) + 1);
@@ -151,8 +208,9 @@ export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symb
     };
     const load = async () => {
       try {
-        const bars = await loadKlines(symbol, minutes, source, abort.signal);
+        const loaded = await loadKlines(symbol, minutes, source, abort.signal);
         if (stopped) return;
+        rawBars = loaded.raw; bars = loaded.bars;
         latest = bars.at(-1);
         candles.setData(bars.map(b => ({ ...b, time: (b.time / 1000) as UTCTimestamp })));
         el.dataset['candles'] = String(bars.length);
@@ -162,13 +220,14 @@ export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symb
         onStatus?.('Live');
         setPhase('ready'); setRevision(v => v + 1);
         connect();
+        checkEdge();
       } catch {
         if (stopped) return;
         onStatus?.('History unavailable'); setPhase('error');
       }
     };
     void load();
-    return () => { stopped = true; api.disposed = true; abort.abort(); clearTimeout(retry); const s = ws; ws = null; s?.close(); chartRef.current = null; chart.remove(); };
+    return () => { stopped = true; api.disposed = true; abort.abort(); clearTimeout(retry); clearTimeout(noteTimer); clearTimeout(olderRetry); chart.timeScale().unsubscribeVisibleLogicalRangeChange(checkEdge); const s = ws; ws = null; s?.close(); chartRef.current = null; chart.remove(); };
   }, [symbol, minutes, source, theme, attempt]);
 
   const zoom = (factor: number) => {
@@ -188,6 +247,7 @@ export function PopoutChart({ symbol, minutes, source, theme, onStatus }: { symb
         <button type="button" className={btn} aria-label="Zoom Out" title="Zoom Out" onClick={() => zoom(1.3333)}><ZoomOut /></button>
         <button type="button" className={btn} aria-label="Reload" title="Reload — latest candle and default zoom" onClick={reset}><RotateCcw /></button>
       </div>}
+      {phase === 'ready' && historyNote && <span role="status" data-testid="history-note" className="pointer-events-none absolute left-3 top-3 z-10 rounded border border-t-border bg-t-panel/90 px-2 py-1 text-[11px] text-t-muted">{historyNote === 'loading' ? 'Loading older candles…' : historyNote === 'start' ? 'Start of available history reached' : 'Couldn’t load older candles · retrying'}</span>}
       {phase === 'loading' && <div role="status" className="absolute inset-0 z-20 flex items-center justify-center bg-t-bg text-sm text-t-muted">Loading candles...</div>}
       {phase === 'error' && <div role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-t-bg text-sm"><span className="text-t-down">Could not load candles for {symbol}.</span><button type="button" onClick={() => setAttempt(v => v + 1)} className="rounded border border-t-border bg-t-panel px-3 py-1.5 text-t-text hover:bg-t-border">Retry</button></div>}
     </div>
