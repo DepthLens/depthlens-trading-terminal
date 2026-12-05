@@ -83,97 +83,6 @@ export type Database = {
         }
         Relationships: []
       }
-      forex_api_calls: {
-        Row: {
-          at: string
-          id: number
-          pair: string | null
-          purpose: string
-        }
-        ComputedFields: never
-        Insert: {
-          at?: string
-          id?: number
-          pair?: string | null
-          purpose: string
-        }
-        Update: {
-          at?: string
-          id?: number
-          pair?: string | null
-          purpose?: string
-        }
-        Relationships: []
-      }
-      forex_candles: {
-        Row: {
-          close: number
-          high: number
-          low: number
-          open: number
-          pair: string
-          tf: string
-          time: number
-        }
-        ComputedFields: never
-        Insert: {
-          close: number
-          high: number
-          low: number
-          open: number
-          pair: string
-          tf: string
-          time: number
-        }
-        Update: {
-          close?: number
-          high?: number
-          low?: number
-          open?: number
-          pair?: string
-          tf?: string
-          time?: number
-        }
-        Relationships: []
-      }
-      forex_pair_sync: {
-        Row: {
-          created_at: string
-          history_loaded: boolean
-          last_fetch: string
-          pair: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          history_loaded?: boolean
-          last_fetch?: string
-          pair: string
-        }
-        Update: {
-          created_at?: string
-          history_loaded?: boolean
-          last_fetch?: string
-          pair?: string
-        }
-        Relationships: []
-      }
-      forex_sync_state: {
-        Row: {
-          id: number
-          last_run: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: number
-          last_run?: string
-        }
-        Update: {
-          id?: number
-          last_run?: string
-        }
-        Relationships: []
-      }
       memberships: {
         Row: {
           activated_by: string | null
@@ -408,15 +317,6 @@ export type Database = {
         Returns: undefined
       }
       expire_memberships: { Args: Record<PropertyKey, never>; Returns: number }
-      fx_take_call: {
-        Args: {
-          _day_cap?: number
-          _min_cap?: number
-          _pair: string
-          _purpose: string
-        }
-        Returns: boolean
-      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

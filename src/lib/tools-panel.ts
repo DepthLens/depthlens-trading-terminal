@@ -2,7 +2,6 @@
 export type ToolRow = { id: string; name: string; desc: string; kind?: 'info' | 'heatmap' };
 export const TOOL_GROUPS: { title: string; rows: ToolRow[] }[] = [
   { title: 'Chart', rows: [
-    { id: 'Candle timer', name: 'Candle countdown', desc: 'Time left on the candle, under the live price', kind: 'info' },
     { id: 'Volume Profile', name: 'Volume Profile', desc: 'Traded volume at each price' },
   ] },
   { title: 'Order book', rows: [
@@ -18,7 +17,6 @@ export const TOOL_GROUPS: { title: string; rows: ToolRow[] }[] = [
   ] },
   { title: 'Pressure & flow', rows: [
     { id: 'Price Pressure', name: 'Price Pressure', desc: 'Who is pushing price right now' },
-    { id: 'Control & Attack bars', name: 'Control & Attack bars', desc: 'Buyer and seller control strips' },
   ] },
   { title: 'Derivatives', rows: [{ id: 'Liquidations', name: 'Liquidations', desc: 'Forced closes of leveraged positions' }] },
   { title: 'Setups', rows: [{ id: 'Flow Radar', name: 'Flow Radar', desc: 'Context markers from order flow' }] },
@@ -28,7 +26,7 @@ export function filterGroups(query: string) {
   if (!q) return TOOL_GROUPS;
   return TOOL_GROUPS.map(g => ({ ...g, rows: g.rows.filter(r => `${r.name} ${r.desc} ${g.title}`.toLowerCase().includes(q)) })).filter(g => g.rows.length);
 }
-/** Tool switches after "Turn all off": every switchable tool off; Control & Attack bars defaults on, so it is written off explicitly. */
+/** Tool switches after "Turn all off": every switchable tool off. */
 export function allToolsOff(tools: Record<string, boolean>): Record<string, boolean> {
   const next: Record<string, boolean> = { ...tools };
   for (const g of TOOL_GROUPS) for (const r of g.rows) if (!r.kind) next[r.id] = false;

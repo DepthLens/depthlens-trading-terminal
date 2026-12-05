@@ -8,10 +8,10 @@ describe('Edit menu', () => {
   it('lists only tools that are on, in Order flow order', () => {
     expect(editTools({ Heatmap: true, Footprint: true, CVD: false, 'Control & Attack bars': false })).toEqual(['Heatmap', 'Footprint']);
   });
-  it('Control & Attack bars counts as on unless switched off', () => {
-    expect(editTools({})).toEqual(['Control & Attack bars']);
+  it('lists nothing when no tool is on (Control & Attack bars removed)', () => {
+    expect(editTools({})).toEqual([]);
   });
-  it('never lists the always-on candle countdown or Heatmap sub-switches', () => {
+  it('never lists removed tools or Heatmap sub-switches', () => {
     const ids = editTools({ 'Candle timer': true, 'Wall lines': true, 'Time & Sales': true, 'Control & Attack bars': false });
     expect(ids).toEqual([]);
   });

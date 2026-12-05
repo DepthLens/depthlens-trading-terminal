@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS public.forex_candles; DROP TABLE IF EXISTS public.forex_api_calls; DROP TABLE IF EXISTS public.forex_pair_sync; DROP TABLE IF EXISTS public.forex_sync_state; DROP FUNCTION IF EXISTS public.fx_take_call(text, text, integer, integer);

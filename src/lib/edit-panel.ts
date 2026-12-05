@@ -9,12 +9,12 @@ export const LAYOUT_KEYS: Record<string, readonly string[]> = {
   CVD: ['height'], Liquidations: ['height'], 'Control & Attack bars': ['collapsed'], 'Price Pressure': ['heights', 'collapsed'], DOM: ['width'],
 };
 
-/** Switchable tools that are currently on, in Order flow menu order. Control & Attack bars defaults on. */
+/** Switchable tools that are currently on, in Order flow menu order. */
 export function editTools(tools: Record<string, boolean>): string[] {
   const out: string[] = [];
   for (const g of TOOL_GROUPS) for (const r of g.rows) {
     if (r.kind) continue;
-    const on = r.id === 'Control & Attack bars' ? tools[r.id] !== false : Boolean(tools[r.id]);
+    const on = Boolean(tools[r.id]);
     if (on) out.push(r.id);
   }
   return out;

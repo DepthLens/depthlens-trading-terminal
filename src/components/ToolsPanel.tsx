@@ -31,7 +31,7 @@ export function ToolsPanel(p: ToolsPanelProps) {
   useEffect(() => { if (p.open) { setWalls(readWalls()); setPro(readPro()); } }, [p.open]);
   const updWalls = (patch: Partial<WallSettings>) => { const n = { ...readWalls(), ...patch }; setWalls(n); save(HEATMAP_WALLS_KEY, n); };
   const updPro = (patch: Partial<ProSettings>) => { const n = { ...readPro(), ...patch }; setPro(n); save(HEATMAP_PRO_KEY, n); };
-  const isOn = (r: ToolRow) => r.kind === 'info' ? true : r.id === 'Wall lines' ? walls.on : r.id === 'Time & Sales' ? pro.tape : r.id === 'Control & Attack bars' ? p.tools[r.id] !== false : Boolean(p.tools[r.id]);
+  const isOn = (r: ToolRow) => r.kind === 'info' ? true : r.id === 'Wall lines' ? walls.on : r.id === 'Time & Sales' ? pro.tape : Boolean(p.tools[r.id]);
   const toggle = (r: ToolRow, on: boolean) => r.id === 'Wall lines' ? updWalls({ on }) : r.id === 'Time & Sales' ? updPro({ tape: on }) : p.setTool(r.id, on);
   const sw = 'data-[state=checked]:bg-t-accent data-[state=unchecked]:bg-t-border';
   const groups = filterGroups(query);

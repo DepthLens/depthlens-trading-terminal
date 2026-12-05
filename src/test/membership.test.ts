@@ -31,8 +31,8 @@ describe('membership rules', () => {
     expect(planLabel(m({}), NOW)).toBe('Free');
     expect(planLabel(m({ plan: 'Monthly', ends_at: '2026-12-26T12:00:00Z' }), NOW)).toBe('Monthly – until 26 Dec 2026');
   });
-  it('locked terminal keeps only the Candle timer', () => {
-    expect(lockTools({ Heatmap: true, 'Candle timer': true, CVD: true })).toEqual({ Heatmap: false, 'Candle timer': true, CVD: false, 'Control & Attack bars': false });
+  it('locked terminal turns every tool off', () => {
+    expect(lockTools({ Heatmap: true, CVD: true })).toEqual({ Heatmap: false, CVD: false });
   });
   it('CSV escapes commas and quotes', () => {
     expect(toCsv([{ a: 'x,y', b: 'say "hi"' }])).toBe('a,b\n"x,y","say ""hi"""');

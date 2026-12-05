@@ -35,9 +35,9 @@ export function planLabel(m: Membership | null | undefined, now = Date.now()) {
   return `${m.plan} – until ${fmtDate(m.ends_at!)}`;
 }
 
-/** Tool switches as the terminal sees them: everything except the always-on Candle timer is off when locked. */
+/** Tool switches as the terminal sees them: everything is off when locked. */
 export function lockTools(tools: Record<string, boolean>): Record<string, boolean> {
-  return Object.fromEntries(Object.keys({ ...tools, 'Control & Attack bars': true }).map(k => [k, k === 'Candle timer' ? tools[k] !== false : false]));
+  return Object.fromEntries(Object.keys(tools).map(k => [k, false]));
 }
 
 export function toCsv(rows: Record<string, string | number | boolean | null>[]): string {

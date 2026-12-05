@@ -9,10 +9,13 @@ describe('tools panel', () => {
   it('search filters tools by name', () => {
     expect(filterGroups('cvd').flatMap(g => g.rows.map(r => r.id))).toEqual(['CVD']);
   });
-  it('turn all off switches Control & Attack bars off explicitly', () => {
-    const next = allToolsOff({ Heatmap: true });
-    expect(next['Heatmap']).toBe(false);
-    expect(next['Control & Attack bars']).toBe(false);
+  it('turn all off switches tools off', () => {
+    expect(allToolsOff({ Heatmap: true })['Heatmap']).toBe(false);
+  });
+  it('Candle countdown and Control & Attack bars are no longer in the menu', () => {
+    const ids = TOOL_GROUPS.flatMap(g => g.rows.map(r => r.id));
+    expect(ids).not.toContain('Candle timer');
+    expect(ids).not.toContain('Control & Attack bars');
   });
   it('heatmap long windows are 4h only (24h and 7d removed)', () => {
     expect([...LONG_WINDOWS]).toEqual([240]);
