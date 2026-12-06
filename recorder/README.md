@@ -66,6 +66,38 @@ snapshot time and when it was written, reconnect/resync counters, recovered and 
 open hours, the current pair set and the last retention run. It answers 200 while starting (3 min) or while any
 pair produced a snapshot in the last minute, otherwise 503.
 
+## Read API (recorded history for the web app)
+
+The same server that answers `/health` also serves recorded history. All four endpoints take `symbol` (one of the
+recorded pairs), `from` and `to` (ISO time or epoch ms, `[from, to)`, at most 24 hours) and return exactly the
+shapes the web app's history readers already parse:
+
+| endpoint | extra parameters | response (same as the app's current reader) |
+| --- | --- | --- |
+| `GET /api/history/heatmap` | `every` (s, ≥ 5, default 5), `offset`, `limit` (default 1000, max 5000) | `RecordedSnapshot[]`, one per `every` seconds (earliest wins) — like `ob_history` |
+| `GET /api/history/footprint` | `bin` (price), or `tick` + `minutes` (bin = tick × the app's per-timeframe ticks) | `{ first, cutoff, minutes: [minuteMs, [[bin, buy, sell], …]][] }` — like `ob_footprint` |
+| `GET /api/history/cvd` | — | `{ first, cutoff, minutes: [minuteMs, buyCoin, sellCoin, buyQuote, sellQuote][] }` — like `ob_cvd` |
+| `GET /api/history/profile` | `bin` (price) | `{ first, cutoff, levels: [price, buy, sell][] }` — like `ob_trade_profile` |
+
+- **Data:** closed hours come from R2; the hour in progress (and any hour still waiting to upload) comes from the
+  recorder's memory. They are merged by timestamp, so a range across both has no gap and no duplicate.
+- **Join point:** every response carries `X-Covered-Until` (the newest moment it covers). For the three trade
+  endpoints this equals `cutoff`: a range ending within the last 60 s drops its newest second, so the app adds
+  live trades from `cutoff` on. Heatmap pages also send `X-Has-More: true` when `limit` cut them short.
+- **Access:** every request needs `Authorization: Bearer <Supabase access token>` of a signed-in user. Tokens are
+  verified with the project's public signing keys (`SUPABASE_URL`) and/or the legacy `SUPABASE_JWT_SECRET`; missing,
+  expired or tampered tokens get 401. Browser requests are accepted only from `ALLOWED_ORIGINS` (403 otherwise).
+  Unknown symbols and ranges over the limit get 400. If neither verification variable is set the API answers 503 and
+  recording carries on.
+- **Caching:** ranges that ended more than 3 minutes ago are sent with `Cache-Control: private, max-age=86400,
+  immutable`; anything newer with `private, max-age=5`. (`private`: browsers cache it, shared caches do not, so data
+  never reaches someone without a token.) Decoded stored hours are kept in an in-memory LRU (`HISTORY_CACHE_MB`), so
+  the same hour is downloaded once. Responses are gzip/brotli compressed.
+- **Safety:** at most 2 reads are processed at once (40 more may wait, then 503 + `Retry-After`); reads yield to the
+  event loop between hours so the 5-second snapshots and hourly uploads keep their schedule. Slow (> 1.5 s) and failed
+  storage reads are logged (`history: slow storage read`, `history: storage read failed`); a failed read returns 502
+  and is never cached.
+
 ## Configuration
 
 All settings come from environment variables; nothing secret is in the code or the repo. See `.env.example`.
@@ -78,7 +110,12 @@ All settings come from environment variables; nothing secret is in the code or t
 | `R2_BUCKET` | yes | bucket name |
 | `R2_ENDPOINT` | no | default `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` |
 | `R2_PREFIX` | no | default `depthlens` |
-| `PORT` | no | health server port, default 8080 (Railway sets it) |
+| `PORT` | no | health + read API port, default 8080 (Railway sets it) |
+| `SUPABASE_URL` | for the read API | e.g. `https://<project-ref>.supabase.co`; its public signing keys verify access tokens |
+| `SUPABASE_JWT_SECRET` | optional | legacy JWT secret, only if the project still issues HS256 tokens |
+| `ALLOWED_ORIGINS` | no | comma-separated web origins (`*` = one label); defaults to the app's published + preview domains and localhost |
+| `HISTORY_MAX_RANGE_HOURS` | no | longest range per request, default 24 |
+| `HISTORY_CACHE_MB` | no | in-memory cache of decoded stored hours, default 160 |
 
 `.env` and `.env.*` are git-ignored (only `.env.example` is tracked) and excluded from the Docker image.
 
@@ -93,7 +130,7 @@ cp .env.example .env        # fill in the values; never commit this file
 set -a; . ./.env; set +a    # load them into the shell
 npm run dev                 # or: npm run build && npm start
 curl localhost:8080/health
-npm test                    # offline tests: grid, trade aggregation, hourly grouping, retention, pair selection
+npm test                    # offline tests: grid, trades, hourly files, retention, pairs, read API, tokens
 ```
 
 ## Deploy to Railway
@@ -105,11 +142,16 @@ npm test                    # offline tests: grid, trade aggregation, hourly gro
    lowest latency and the fewest dropped connections. **Do not pick a US region**: Binance blocks US IP addresses
    and every connection would fail. EU West (Amsterdam) works as a fallback.
 4. Variables → add `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (and optionally
-   `R2_PREFIX`). Do not set `PORT`; Railway provides it.
+   `R2_PREFIX`), plus `SUPABASE_URL` for the read API. Do not set `PORT`; Railway provides it.
 5. Keep **one replica**. Two replicas would record the same pairs twice and race on the same hour files.
 6. Deploy. The health check uses `/health`; logs are one JSON line per event (search e.g. `"recorded set"`,
    `"hour uploaded"`, `"retention deleted day"`).
 
 For the R2 bucket, choose the **Asia-Pacific** location hint so uploads from Singapore stay short.
 
-Memory: a busy hour for 20 pairs is held in memory until it is written; 512 MB is a comfortable allowance.
+7. Public address for the read API: Service → Settings → Networking → **Generate Domain**. Railway gives an
+   `https://<name>.up.railway.app` address that forwards to `PORT`; the app calls
+   `https://<name>.up.railway.app/api/history/...`. A custom domain can be added on the same screen.
+
+Memory: a busy hour for 20 pairs is held in memory until it is written, plus the read cache (`HISTORY_CACHE_MB`) and
+up to two reads in progress; allow 1 GB.

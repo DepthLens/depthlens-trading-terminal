@@ -26,6 +26,9 @@ export class HourBuffers {
     batch.snapshots.push(snap);
   }
 
+  /** Copy of the snapshots held for one pair and hour (read API; does not change recording). */
+  peek(symbol: string, hour: number): RecordedSnapshot[] { return this.map.get(`${symbol}|${hour}`)?.snapshots.slice() ?? []; }
+
   /** Remove and return every hour that ended at least graceMs ago. */
   takeClosed(now: number, graceMs: number): HourBatch[] {
     const out: HourBatch[] = [];

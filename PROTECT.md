@@ -121,4 +121,4 @@ After every change, add any new feature to the list in section 1.
 - Landing hero: copy (badge, headline, supporting line) → terminal-window product view (title bar with BTCUSDT/1m/live price/DEMO DATA, timeframe + tool strip, drawing rail, status footer) → Open Terminal / Explore the tools → Feeds/Data/Setup spec row; on phones it stacks in exactly that order. Hero motion: lp-rise reveals, one-time console rise and desktop mouse tilt.
 
 ## 4. Standalone recorder
-- `recorder/` is a separate service (Railway → Cloudflare R2). It is never imported by, built with or bundled into the web app; its credentials live only in Railway environment variables. Run its own tests with `cd recorder && npm test`.
+- `recorder/` is a separate service (Railway → Cloudflare R2). It is never imported by, built with or bundled into the web app; its credentials live only in Railway environment variables. Run its own tests with `cd recorder && npm test`. Its read API (`/api/history/*`, same server as `/health`) returns the exact shapes of the app's SQL history readers, needs a signed-in Supabase token and an allowed origin; the web app does not call it yet.

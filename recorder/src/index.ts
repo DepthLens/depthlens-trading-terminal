@@ -1,5 +1,8 @@
+import { createHistoryApi } from './api.js';
 import { HourBuffers } from './archive.js';
+import { JwksKeys, verifySupabaseToken, type KeyLookup } from './auth.js';
 import { loadConfig } from './config.js';
+import { HistorySource } from './history-source.js';
 import { startHealthServer } from './health.js';
 import { errText, log } from './log.js';
 import { PairRecorder } from './pair-recorder.js';
@@ -24,6 +27,24 @@ const startedAt = Date.now();
 let pairSet: { at: string; source: string; configured: string[]; recording: string[]; unavailable: string[] } | null = null;
 let lastRetention: { at: string; cutoff: string; deletedObjects: number } | null = null;
 let stopping = false;
+
+// Read API: stored hours from R2 plus what is still in memory (open hour, hours waiting to upload).
+const history = new HistorySource(store, cfg.prefix, {
+  buffered: (symbol, hour) => buffers.peek(symbol, hour),
+  pending: (symbol, hour) => uploads.peek(symbol, hour),
+}, { cacheBytes: cfg.api.cacheBytes });
+uploads.onUploaded = key => history.invalidate(key);
+const recordedSymbols: ReadonlySet<string> = new Set(parseConfiguredPairs(cfg.recordPairs));
+const jwks: KeyLookup | undefined = cfg.api.supabaseUrl ? new JwksKeys(`${cfg.api.supabaseUrl}/auth/v1/.well-known/jwks.json`).lookup : undefined;
+const verifyToken = cfg.api.supabaseUrl || cfg.api.jwtSecret
+  ? (token: string) => verifySupabaseToken(token, {
+    ...(cfg.api.jwtSecret ? { hsSecret: cfg.api.jwtSecret } : {}),
+    ...(jwks ? { keys: jwks } : {}),
+    ...(cfg.api.supabaseUrl ? { issuer: `${cfg.api.supabaseUrl}/auth/v1` } : {}),
+  })
+  : null;
+if (!verifyToken) log.warn('history API disabled: set SUPABASE_URL (and/or SUPABASE_JWT_SECRET) to verify access tokens');
+const historyApi = createHistoryApi({ source: history, symbols: () => recordedSymbols, verify: verifyToken, origins: cfg.api.allowedOrigins, maxRangeMs: cfg.api.maxRangeMs });
 
 const onSnapshot = (symbol: string, snap: Parameters<HourBuffers['add']>[1]) => buffers.add(symbol, snap);
 
@@ -82,11 +103,12 @@ const server = startHealthServer(cfg.port, () => {
       freshPairs: fresh,
       openHours: buffers.stats(),
       uploads: uploads.status(),
+      history: history.status(),
       pairSet, lastRetention,
       pairs,
     },
   };
-});
+}, historyApi);
 
 const cancelRetention = dailyAtUtc(1, 0, 'retention', runRetention);
 const firstRetention = setTimeout(() => runRetention().catch(e => log.error('retention failed', { error: errText(e) })), 60_000);

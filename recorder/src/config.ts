@@ -8,9 +8,28 @@ export type Config = {
   binanceRest: string;
   depthWs: string;
   tradeWs: string;
+  api: {
+    /** Supabase project URL; its public signing keys verify ES256/RS256 access tokens. */
+    supabaseUrl: string;
+    /** Legacy Supabase JWT secret for HS256 access tokens. */
+    jwtSecret: string;
+    allowedOrigins: string[];
+    maxRangeMs: number;
+    cacheBytes: number;
+  };
 };
 
+// The web app's own addresses plus local development. Override with ALLOWED_ORIGINS (comma-separated, "*" = one label).
+export const DEFAULT_ORIGINS = [
+  'https://depthflow-market-lens.lovable.app',
+  'https://*--362cb260-1a90-4402-959c-4b72292405a5.lovable.app',
+  'https://362cb260-1a90-4402-959c-4b72292405a5.lovableproject.com',
+  'http://localhost:8080', 'http://127.0.0.1:8080', 'http://localhost:5173',
+];
+
 const REQUIRED = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'] as const;
+
+const positive = (raw: string, fallback: number): number => { const n = Number(raw); return raw && Number.isFinite(n) && n > 0 ? n : fallback; };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const v = (k: string): string => (env[k] ?? '').trim();
@@ -33,5 +52,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     binanceRest: v('BINANCE_REST') || 'https://fapi.binance.com',
     depthWs: v('BINANCE_DEPTH_WS') || 'wss://fstream.binance.com/public/stream',
     tradeWs: v('BINANCE_TRADE_WS') || 'wss://fstream.binance.com/market/stream',
+    api: {
+      supabaseUrl: v('SUPABASE_URL').replace(/\/+$/, ''),
+      jwtSecret: v('SUPABASE_JWT_SECRET'),
+      allowedOrigins: v('ALLOWED_ORIGINS') ? v('ALLOWED_ORIGINS').split(',').map(s => s.trim()).filter(Boolean) : [...DEFAULT_ORIGINS],
+      maxRangeMs: positive(v('HISTORY_MAX_RANGE_HOURS'), 24) * 3_600_000,
+      cacheBytes: positive(v('HISTORY_CACHE_MB'), 160) * 1e6,
+    },
   };
 }

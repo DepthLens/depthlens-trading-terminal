@@ -15,6 +15,8 @@ export class UploadQueue {
   uploaded = 0;
   failures = 0;
   lastUploadAt: number | null = null;
+  /** Called with the hour's key after it is written, so readers can drop a cached copy. */
+  onUploaded: ((key: string) => void) | null = null;
 
   constructor(private readonly store: ObjectStore, private readonly prefix: string, private readonly now: () => number = Date.now) {}
 
@@ -26,6 +28,9 @@ export class UploadQueue {
     else this.jobs.set(key, { key, symbol: batch.symbol, hour: batch.hour, snapshots: [...batch.snapshots], attempts: 0, nextAt: 0, lastError: null });
     void this.kick();
   }
+
+  /** Copy of the snapshots of one hour still waiting to upload (read API). */
+  peek(symbol: string, hour: number): RecordedSnapshot[] { return this.jobs.get(objectKey(this.prefix, symbol, hour))?.snapshots.slice() ?? []; }
 
   get pending(): number { return this.jobs.size; }
 
@@ -88,6 +93,7 @@ export class UploadQueue {
       if (job.snapshots === snapshots) this.jobs.delete(job.key);
       else { job.snapshots = job.snapshots.filter(s => !snapshots.includes(s)); job.attempts = 0; job.nextAt = 0; }
       this.uploaded++; this.lastUploadAt = this.now();
+      try { this.onUploaded?.(job.key); } catch { /* a reader hook must never affect uploads */ }
       log.info('hour uploaded', { key, snapshots: merged.length, mergedExisting: merged.length !== snapshots.length });
     } catch (e) {
       job.attempts++; this.failures++; job.lastError = errText(e);
