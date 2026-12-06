@@ -97,8 +97,24 @@ export function createHistoryApi(d: ApiDeps): (req: IncomingMessage, res: Server
     let result: { body: unknown; covered: string | null; hasMore?: boolean; to: number };
     try {
       const q = url.searchParams;
+      if (kind === 'pairs') { await send(req, res, 200, { pairs: [...d.symbols()] }, { ...cors, 'cache-control': SHORT_CACHE }); return; }
       const symbol = (q.get('symbol') ?? '').toUpperCase();
       if (!d.symbols().has(symbol)) throw new HttpError(400, 'symbol is not recorded');
+      if (kind === 'status') {
+        const result = await limiter.run(async () => {
+          const range = await d.source.range(symbol), t = now(), times: number[] = [];
+          for await (const hour of d.source.hours(symbol, t - 3600000, t)) for (const row of hour) {
+            const at = Date.parse(row.ts); if (at >= t - 3600000 && at < t) times.push(at);
+          }
+          times.sort((a,b) => a-b);
+          let gaps = 0, maxGapSec = 0;
+          for (let i = 1; i < times.length; i++) { const gap = ((times[i] ?? 0) - (times[i-1] ?? 0)) / 1000; if (gap > 15) { gaps++; maxGapSec = Math.max(maxGapSec, gap); } }
+          return { range, recorder: { last: range.last, lastHour: times.length, gaps, maxGapSec, lastSource: range.last ? 'binance' : null } };
+        });
+        if (result === 'busy') { await send(req,res,503,{ error: 'busy' },noStore); return; }
+        await send(req,res,200,{ retention: { ...result.range, bytes: 0, budget: 0, perDay: null, oldestRemovedDay: null, warning: null }, recorder: result.recorder }, { ...cors, 'cache-control': SHORT_CACHE });
+        return;
+      }
       const from = parseTime(q.get('from'), 'from'), to = parseTime(q.get('to'), 'to');
       if (!(to > from)) throw new HttpError(400, 'to must be after from');
       if (to - from > d.maxRangeMs) throw new HttpError(400, `range longer than ${Math.round(d.maxRangeMs / 3_600_000)} hours`);
@@ -143,7 +159,7 @@ export function createHistoryApi(d: ApiDeps): (req: IncomingMessage, res: Server
 
   return (req, res) => {
     const url = new URL(req.url ?? '/', 'http://recorder');
-    const m = /^\/api\/history\/(heatmap|footprint|cvd|profile)\/?$/.exec(url.pathname);
+    const m = /^\/api\/history\/(heatmap|footprint|cvd|profile|pairs|status)\/?$/.exec(url.pathname);
     if (!m?.[1]) {
       if (!url.pathname.startsWith('/api/')) return false;
       res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'not found' }));

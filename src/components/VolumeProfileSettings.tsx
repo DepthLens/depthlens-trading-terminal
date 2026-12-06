@@ -22,6 +22,6 @@ export function VolumeProfileSettingsPanel({ settings, onChange, onClose, mobile
       <label htmlFor="vp-naked">Naked POCs</label><div className="flex h-10 items-center"><Switch id="vp-naked" aria-label="Naked POCs" checked={settings.naked} onCheckedChange={naked=>onChange({...settings,naked})} className="data-[state=checked]:bg-t-accent data-[state=unchecked]:bg-t-border"/></div>
       <label htmlFor="vp-position">Position</label><select id="vp-position" aria-label="Profile position" className={input} value={settings.position} onChange={e=>onChange({...settings,position:e.target.value as ProfileSettings['position']})}><option value="right">Right</option><option value="left">Left</option></select>
       <label htmlFor="vp-opacity">Opacity {Math.round(settings.opacity*100)}%</label><input id="vp-opacity" aria-label="Profile opacity" type="range" min={.1} max={.9} step={.05} value={settings.opacity} onChange={e=>onChange({...settings,opacity:Number(e.target.value)})} className="h-10 w-full accent-t-accent"/>
-    </div><p className="mt-4 text-xs text-t-muted">BTCUSDT: built from recorded Binance trades (Delta and Naked POCs available). Other pairs: estimated from 1m candles.</p>
+    </div><p className="mt-4 text-xs text-t-muted">Recorded pairs: built from Binance trades (Delta and Naked POCs available). Pairs without history: estimated from 1m candles.</p>
   </section></div>;
 }

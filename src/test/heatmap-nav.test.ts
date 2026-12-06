@@ -3,7 +3,15 @@ import { buildNavColumns, clearRecordedPages, loadRecordedPage, pageEvery, pageS
 import type { Column } from '@/lib/heatmap-data';
 
 const mocks = vi.hoisted(() => ({ session: vi.fn(), rpc: vi.fn(), page: vi.fn() }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: mocks.session }, rpc: mocks.rpc } }));
+vi.mock('@/lib/recorder-api', () => ({
+  recorderSession: async () => { const { data } = await mocks.session(); if (!data.session) throw new Error('Sign in'); return data.session; },
+  recorderRead: async (_kind: string, _symbol: string, params: Record<string, unknown>) => {
+    mocks.rpc(_kind, params);
+    const { data, error } = await mocks.page();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+}));
 
 const col = (time: number, extra: Partial<Column> = {}): Column => ({ time, origin: 0, data: new Float32Array([5]), trades: new Map(), price: 100, gap: false, ...extra });
 
@@ -47,14 +55,14 @@ describe('paged history cache', () => {
   });
   it('caches closed pages so going back and forth does not refetch', async () => {
     mocks.page.mockResolvedValue({ data: [{ ts: '2026-11-20T00:00:00Z' }], error: null });
-    await loadRecordedPage(5, 100);
-    expect(peekRecordedPage(5, 100)).toHaveLength(1);
-    await Promise.all([loadRecordedPage(5, 101), loadRecordedPage(5, 101)]);
+    await loadRecordedPage(5, 100, 'BTCUSDT');
+    expect(peekRecordedPage(5, 100, Date.now(), 'BTCUSDT')).toHaveLength(1);
+    await Promise.all([loadRecordedPage(5, 101, 'BTCUSDT'), loadRecordedPage(5, 101, 'BTCUSDT')]);
     expect(mocks.page).toHaveBeenCalledTimes(2);
   });
   it('never caches a failed page', async () => {
     mocks.page.mockResolvedValueOnce({ data: null, error: { message: 'denied' } });
-    await expect(loadRecordedPage(5, 200)).rejects.toThrow('denied');
-    expect(peekRecordedPage(5, 200)).toBeNull();
+    await expect(loadRecordedPage(5, 200, 'BTCUSDT')).rejects.toThrow('denied');
+    expect(peekRecordedPage(5, 200, Date.now(), 'BTCUSDT')).toBeNull();
   });
 });

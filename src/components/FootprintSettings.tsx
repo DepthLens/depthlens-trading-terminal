@@ -1,15 +1,17 @@
+import { useRecordedSymbol } from '@/hooks/use-recorded-symbol';
 import { useEffect, useState } from 'react';
 import { Settings, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { GROUPS, buildCandle, since, type FootprintSettings } from '@/lib/footprint-data';
 import { footprintLiveExchange, footprintTail, peekFootprint } from '@/lib/footprint-store';
-import { baseTicks, ensurePages, isRecordedFootprint, pagesFor, recordedCandle, recordingStartMs } from '@/lib/footprint-recorded';
+import { baseTicks, ensurePages, pagesFor, recordedCandle, recordingStartMs } from '@/lib/footprint-recorded';
 import type { TradeSource } from '@/lib/live-price';
 
 export function FootprintGear({ onClick }: { onClick: () => void }) { return <Button type="button" onClick={onClick} variant="ghost" size="icon" aria-label="Footprint settings" title="Footprint settings" className="size-8 text-t-muted hover:bg-t-border mobile:size-10"><Settings className="size-4"/></Button>; }
 const NAMES: Record<TradeSource, string> = { binance: 'Binance', bybit: 'Bybit' };
 export function FootprintSettingsPanel({ settings, onChange, onClose, mobile, theme, source, symbol, tick, minutes }: { settings: FootprintSettings; onChange: (s: FootprintSettings) => void; onClose: () => void; mobile: boolean; theme: string; source: TradeSource; symbol: string; tick: number; minutes: number }) {
+  const recordedPair = useRecordedSymbol(symbol);
   const [first, setFirst] = useState<number | null>(null);
   const [autoSize, setAutoSize] = useState('');
   const [debug, setDebug] = useState<string[] | null>(null);
@@ -17,11 +19,11 @@ export function FootprintSettingsPanel({ settings, onChange, onClose, mobile, th
     const ms = minutes * 60000, start = Math.floor(Date.now() / ms) * ms - ms, store = peekFootprint(source, symbol);
     const rowSize = Number(document.querySelector<HTMLElement>('[data-testid="footprint"]')?.dataset['rowSize']) || tick;
     const group = Math.max(1, Math.round(rowSize / tick));
-    const recStart = recordingStartMs(), useRec = isRecordedFootprint(symbol) && recStart !== null && start >= recStart;
+    const recStart = recordingStartMs(symbol), useRec = recordedPair && recStart !== null && start >= recStart;
     const rec = async () => {
-      const args = { start, minutes, tick, group, ratio: settings.ratio, unit: 'coin' as const, recStart, tail: footprintTail(footprintLiveExchange(source, symbol), symbol) };
+      const args = { symbol, start, minutes, tick, group, ratio: settings.ratio, unit: 'coin' as const, recStart, tail: footprintTail(footprintLiveExchange(source, symbol), symbol) };
       let r = recordedCandle(args);
-      if (r.kind === 'loading') { await ensurePages(tick, baseTicks(minutes), pagesFor(start, start + ms, baseTicks(minutes))); r = recordedCandle(args); }
+      if (r.kind === 'loading') { await ensurePages(tick, baseTicks(minutes), pagesFor(start, start + ms, baseTicks(minutes)), symbol); r = recordedCandle(args); }
       return r.kind === 'ok' ? r.candle : null;
     };
     setDebug(['Loading kline volume…']);
@@ -36,7 +38,7 @@ export function FootprintSettingsPanel({ settings, onChange, onClose, mobile, th
     const diff = kline > 0 ? Math.abs(total - kline) / kline * 100 : NaN;
     const pass = full && diff <= 5;
     const verdict = !Number.isFinite(kline) ? 'FAIL (kline volume unavailable)' : !full ? `FAIL (candle not fully covered by collected trades: ${fp?.coverage ?? 'none'})` : pass ? `PASS (${diff.toFixed(2)}% diff)` : `FAIL (${diff.toFixed(2)}% diff)`;
-    const lines = [`Data: ${useRec ? 'recorded trades (Binance BTCUSDT)' : 'live trades'}`, `Candle open: ${new Date(start).toLocaleString('en-GB')}`, `Row size: ${+rowSize.toPrecision(10)}`, `Rows: ${fp?.rows.length ?? 0}`, `Buy volume: ${buy.toFixed(4)}`, `Sell volume: ${sell.toFixed(4)}`, `Footprint total: ${total.toFixed(4)}`, `Kline volume: ${Number.isFinite(kline) ? kline.toFixed(4) : '—'}`, `Result: ${verdict}`];
+    const lines = [`Data: ${useRec ? `recorded trades (Binance ${symbol})` : 'live trades'}`, `Candle open: ${new Date(start).toLocaleString('en-GB')}`, `Row size: ${+rowSize.toPrecision(10)}`, `Rows: ${fp?.rows.length ?? 0}`, `Buy volume: ${buy.toFixed(4)}`, `Sell volume: ${sell.toFixed(4)}`, `Footprint total: ${total.toFixed(4)}`, `Kline volume: ${Number.isFinite(kline) ? kline.toFixed(4) : '—'}`, `Result: ${verdict}`];
     console.info(`[DepthLens] Footprint debug ${symbol} ${minutes}m: ${verdict}`, lines.join(' | '));
     setDebug(lines);
   };
@@ -56,7 +58,7 @@ export function FootprintSettingsPanel({ settings, onChange, onClose, mobile, th
       <label htmlFor="fp-poc">POC</label><div className="flex h-10 items-center"><Switch id="fp-poc" aria-label="Footprint POC" checked={settings.poc} onCheckedChange={poc => onChange({ ...settings, poc })} className={sw}/></div>
       <label htmlFor="fp-opacity">Opacity {Math.round(settings.opacity * 100)}%</label><input id="fp-opacity" aria-label="Footprint opacity" type="range" min={.1} max={1} step={.05} value={settings.opacity} onChange={e => onChange({ ...settings, opacity: Number(e.target.value) })} className="h-10 w-full accent-t-accent"/>
     </div>
-    {isRecordedFootprint(symbol) && <p className="mt-4 text-xs text-t-muted" data-testid="footprint-recorded">Source: recorded trades (Binance BTCUSDT){recordingStartMs() !== null ? ` from ${new Date(recordingStartMs() ?? 0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC` : ''}; earlier candles use live trades and show "not recorded"</p>}
+    {recordedPair && <p className="mt-4 text-xs text-t-muted" data-testid="footprint-recorded">Source: recorded trades (Binance {symbol}){recordingStartMs(symbol) !== null ? ` from ${new Date(recordingStartMs(symbol) ?? 0).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC` : ''}; earlier candles use live trades and show "not recorded"</p>}
     <p className="mt-4 text-xs text-t-muted" data-testid="footprint-since">Footprint data: {first===null?'0':Math.max(0,Math.floor((Date.now()-first)/60000))} min · {NAMES[source]}</p>
     <p className="mt-1 text-xs text-t-muted">Real trades from {NAMES[source]} only</p>
     <Button variant="outline" className="mt-3 h-10 w-full border-t-border bg-t-bg text-t-text hover:bg-t-border" onClick={() => void runDebug()}>Footprint debug</Button>

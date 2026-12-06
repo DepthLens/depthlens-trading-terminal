@@ -100,6 +100,17 @@ shapes the web app's history readers already parse:
   storage reads are logged (`history: slow storage read`, `history: storage read failed`); a failed read returns 502
   and is never cached.
 
+## Website connection
+
+Set `VITE_RECORDER_URL` in the website environment to this service's HTTPS base address (no `/api` suffix).
+The website sends the current signed-in Supabase token, discovers active pairs with authenticated
+`GET /api/history/pairs` (`{ pairs: string[] }`), and reads oldest/latest coverage with
+`GET /api/history/status?symbol=...` (`{ retention, recorder }`). Deploy this recorder revision before
+connecting the website; older deployments return 404 for discovery and the website safely stays live-only.
+Status ranges include stored and in-memory snapshots, are cached for five minutes, and do not modify recording.
+Storage byte budgets are unavailable (zero sentinel), so the website shows the actual range rather than a fake budget.
+If discovery or a history read fails, the website makes no automatic history retry until reload or session change.
+
 ## Configuration
 
 All settings come from environment variables; nothing secret is in the code or the repo. See `.env.example`.

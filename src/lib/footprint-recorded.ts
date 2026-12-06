@@ -4,8 +4,8 @@
 // Live trades are added only at/after the newest recorded second, so recorded and live never overlap.
 import { finishCandle, type Cell, type FootprintCandle } from './footprint-data';
 
-export const RECORDED_FOOTPRINT_SYMBOL = 'BTCUSDT';
-export const isRecordedFootprint = (symbol: string) => symbol === RECORDED_FOOTPRINT_SYMBOL;
+import { isRecordedSymbol, recorderRead, recorderSession } from './recorder-api';
+export const isRecordedFootprint = isRecordedSymbol;
 const HOUR = 3600000;
 export const MAX_PAGES = 36;
 const OPEN_REFRESH_MS = 20000;
@@ -43,23 +43,24 @@ export function parsePage(raw: RawFootprint, from: number, to: number, now = Dat
 
 const pages = new Map<string, FootprintPage>();
 const inflight = new Map<string, Promise<FootprintPage>>();
-let pageUser: string | null = null, version = 0, lastError: { at: number; message: string } | null = null;
-const key = (bin: number, index: number) => `${bin}:${index}`;
+let pageUser: string | null = null, version = 0;
+const errors = new Map<string, { at: number; message: string }>();
+const key = (bin: number, index: number, symbol = '') => `${symbol}:${bin}:${index}`;
 export const recordedVersion = () => version;
-export const recordedError = (now = Date.now()) => lastError && now - lastError.at < 15000 ? lastError.message : null;
+export const recordedError = (now = Date.now(), symbol = '') => { const error = errors.get(symbol); return error && now - error.at < 15000 ? error.message : null; };
 
-export function peekPage(binTicks: number, index: number): FootprintPage | null {
-  const k = key(binTicks, index), hit = pages.get(k);
+export function peekPage(binTicks: number, index: number, symbol = ''): FootprintPage | null {
+  const k = key(binTicks, index, symbol), hit = pages.get(k);
   if (!hit) return null;
   pages.delete(k); pages.set(k, hit); // LRU order
   return hit;
 }
-export function putPage(binTicks: number, index: number, page: FootprintPage) {
-  pages.set(key(binTicks, index), page); version++;
+export function putPage(binTicks: number, index: number, page: FootprintPage, symbol = '') {
+  pages.set(key(binTicks, index, symbol), page); version++;
   while (pages.size > MAX_PAGES) { const oldest = pages.keys().next().value; if (oldest === undefined) break; pages.delete(oldest); }
 }
 export const pageCount = () => pages.size;
-export function clearFootprintPages() { pages.clear(); inflight.clear(); pageUser = null; version++; candleCache.clear(); }
+export function clearFootprintPages() { pages.clear(); inflight.clear(); pageUser = null; version++; candleCache.clear(); errors.clear(); }
 
 /** Fixed page indexes touching [from, to). */
 export function pagesFor(from: number, to: number, binTicks: number): number[] {
@@ -69,63 +70,58 @@ export function pagesFor(from: number, to: number, binTicks: number): number[] {
 }
 export const needsLoad = (page: FootprintPage | null, now = Date.now()) => !page || (!page.closed && now - page.at >= OPEN_REFRESH_MS);
 
-export function loadPage(tick: number, binTicks: number, index: number): Promise<FootprintPage> {
-  const k = key(binTicks, index), running = inflight.get(k);
+export function loadPage(tick: number, binTicks: number, index: number, symbol: string): Promise<FootprintPage> {
+  const k = key(binTicks, index, symbol), running = inflight.get(k);
   if (running) return running;
   const job = (async () => {
-    const { supabase } = await import('@/integrations/supabase/client');
-    const { data: auth, error: authError } = await supabase.auth.getSession();
-    if (authError) throw new Error(authError.message);
-    if (!auth.session) throw new Error('Sign in to read recorded trades');
-    if (pageUser !== auth.session.user.id) { pages.clear(); candleCache.clear(); pageUser = auth.session.user.id; }
+    const session = await recorderSession();
+    if (pageUser !== session.user.id) { pages.clear(); candleCache.clear(); pageUser = session.user.id; }
     const span = pageSpan(binTicks), from = index * span, to = from + span;
-    const { data, error } = await supabase.rpc('ob_footprint' as never, { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString(), p_bin: tick * binTicks } as never);
-    if (error) throw new Error((error as { message: string }).message);
+    const data = await recorderRead<RawFootprint>('footprint', symbol, { from, to, bin: tick * binTicks });
     if (!data) throw new Error('Recorded footprint returned no response');
     const page = parsePage(data as RawFootprint, from, to);
-    putPage(binTicks, index, page); lastError = null;
+    putPage(binTicks, index, page, symbol); errors.delete(symbol);
     return page;
-  })().catch(e => { lastError = { at: Date.now(), message: e instanceof Error ? e.message : String(e) }; throw e; }).finally(() => inflight.delete(k));
+  })().catch(e => { errors.set(symbol, { at: Date.now(), message: e instanceof Error ? e.message : String(e) }); throw e; }).finally(() => inflight.delete(k));
   inflight.set(k, job);
   return job;
 }
 /** Load missing or stale pages, at most 3 in parallel; resolves true when anything new arrived. */
-export async function ensurePages(tick: number, binTicks: number, indexes: number[]): Promise<boolean> {
-  const todo = indexes.filter(i => needsLoad(peekPage(binTicks, i)) && !inflight.has(key(binTicks, i)));
-  if (!todo.length || recordedError()) return false;
+export async function ensurePages(tick: number, binTicks: number, indexes: number[], symbol: string): Promise<boolean> {
+  const todo = indexes.filter(i => needsLoad(peekPage(binTicks, i, symbol)) && !inflight.has(key(binTicks, i, symbol)));
+  if (!todo.length || recordedError(Date.now(), symbol)) return false;
   let changed = false;
   for (let i = 0; i < todo.length; i += 3) {
-    const results = await Promise.allSettled(todo.slice(i, i + 3).map(index => loadPage(tick, binTicks, index)));
+    const results = await Promise.allSettled(todo.slice(i, i + 3).map(index => loadPage(tick, binTicks, index, symbol)));
     if (results.some(r => r.status === 'fulfilled')) changed = true;
     if (results.some(r => r.status === 'rejected')) break;
   }
   return changed;
 }
 
-let recordingStart: number | null = null, startLoadedAt = 0;
-export const recordingStartMs = () => recordingStart;
-export const setRecordingStart = (ms: number | null) => { recordingStart = ms; };
-/** Oldest recorded time from ob_retention_stats, refreshed every 5 minutes. */
-export async function ensureRecordingStart(): Promise<number | null> {
-  if (Date.now() - startLoadedAt < 300000) return recordingStart;
-  startLoadedAt = Date.now();
+const starts = new Map<string, { first: number | null; at: number }>();
+export const recordingStartMs = (symbol = '') => starts.get(symbol)?.first ?? null;
+export const setRecordingStart = (ms: number | null, symbol = '') => { starts.set(symbol, { first: ms, at: 0 }); };
+export async function ensureRecordingStart(symbol: string): Promise<number | null> {
+  const hit = starts.get(symbol);
+  if (hit && Date.now() - hit.at < 300000) return hit.first;
   try {
     const { loadRetentionStats } = await import('./heatmap-recorded');
-    const stats = await loadRetentionStats();
-    const t = stats?.first ? Date.parse(stats.first) : NaN;
-    recordingStart = Number.isFinite(t) ? t : null;
-  } catch { startLoadedAt = 0; }
-  return recordingStart;
+    const stats = await loadRetentionStats(symbol);
+    const t = stats?.first ? Date.parse(stats.first) : NaN, first = Number.isFinite(t) ? t : null;
+    starts.set(symbol, { first, at: Date.now() });
+    return first;
+  } catch { return null; }
 }
 
 export type TailTrade = { time: number; price: number; size: number; sell: boolean };
 export type RecordedCandleResult = { kind: 'before' } | { kind: 'loading' } | { kind: 'ok'; candle: FootprintCandle };
-type BuildArgs = { start: number; minutes: number; tick: number; group: number; ratio: number; unit: 'coin' | 'USDT'; recStart: number | null; tail: { start: number | null; trades: readonly TailTrade[] }; now?: number };
+type BuildArgs = { symbol?: string; start: number; minutes: number; tick: number; group: number; ratio: number; unit: 'coin' | 'USDT'; recStart: number | null; tail: { start: number | null; trades: readonly TailTrade[] }; now?: number };
 
 /** Newest recorded second among loaded open pages (else any page); live trades fill from here on. */
-export function liveCutoff(binTicks: number, now = Date.now()): number | null {
+export function liveCutoff(binTicks: number, now = Date.now(), symbol = ''): number | null {
   let best: number | null = null;
-  for (const [k, p] of pages) if (k.startsWith(`${binTicks}:`) && p.cutoff !== null && p.from <= now && (best === null || p.cutoff > best)) best = p.cutoff;
+  for (const [k, p] of pages) if (k.startsWith(`${symbol}:${binTicks}:`) && p.cutoff !== null && p.from <= now && (best === null || p.cutoff > best)) best = p.cutoff;
   return best;
 }
 
@@ -133,16 +129,17 @@ export function liveCutoff(binTicks: number, now = Date.now()): number | null {
 const candleCache = new Map<string, { version: number; candle: FootprintCandle }>();
 
 export function recordedCandle(a: BuildArgs): RecordedCandleResult {
+  const symbol = a.symbol ?? '';
   const now = a.now ?? Date.now(), end = a.start + a.minutes * 60000, bin = baseTicks(a.minutes);
   if (a.recStart === null || end <= a.recStart) return { kind: 'before' };
-  const group = effectiveGroup(a.group, bin), cutoff = liveCutoff(bin, now);
+  const group = effectiveGroup(a.group, bin), cutoff = liveCutoff(bin, now, symbol);
   const closed = cutoff !== null && end <= cutoff;
-  const ck = `${a.start}|${a.minutes}|${group}|${a.ratio}|${a.unit}`;
+  const ck = `${symbol}|${a.tick}|${a.start}|${a.minutes}|${group}|${a.ratio}|${a.unit}`;
   if (closed) { const hit = candleCache.get(ck); if (hit) { candleCache.delete(ck); candleCache.set(ck, hit); return { kind: 'ok', candle: hit.candle }; } }
   const from = Math.max(a.start, a.recStart), upto = Math.min(end, now);
   const merged = new Map<number, Cell>();
   for (const index of pagesFor(from, Math.max(from + 1, upto), bin)) {
-    const page = peekPage(bin, index);
+    const page = peekPage(bin, index, symbol);
     if (!page) return { kind: 'loading' };
     for (let m = Math.max(a.start, page.from); m < Math.min(end, page.to); m += 60000) {
       const rows = page.minutes.get(m); if (!rows) continue;

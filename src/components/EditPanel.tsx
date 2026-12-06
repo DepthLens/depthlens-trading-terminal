@@ -42,7 +42,7 @@ export function HeatmapEditSection({ mobile }: { mobile: boolean }) {
   const pick = <T,>(label: string, values: readonly T[], value: T, set: (v: T) => void, text: (v: T) => string) => <div role="group" aria-label={label} className="flex flex-wrap gap-1">{values.map(v => <Button key={String(v)} type="button" variant="ghost" aria-pressed={value === v} onClick={() => set(v)} className={`${btn} ${value === v ? on : off}`}>{text(v)}</Button>)}</div>;
   const winLabel = (w: number) => w >= 120 ? `${w / 60}h` : `${w}m`;
   return <div className={`space-y-1 px-3 ${mobile ? 'text-sm' : 'text-xs'}`} data-testid="heatmap-edit">
-    <p data-testid="history-kept" className="text-t-muted">{h.retentionText}{h.recordedNote && ' · Recorded history: BTCUSDT only'}</p>
+    <p data-testid="history-kept" className="text-t-muted">{h.retentionText}{h.recordedNote && ' · Live history only'}</p>
     {h.historyText && <p className="text-t-muted tabular-nums">{h.historyText}</p>}
     <label className={row}>Contrast<input type="range" min={0.2} max={3} step={0.1} value={h.intensity} onChange={e => h.setIntensity(Number(e.target.value))} aria-label="Contrast" className="w-36 accent-current" /></label>
     <div className={head}>Time window</div>{pick<number>('Time window', h.windows, h.windowMin, h.setWindowMin, winLabel)}

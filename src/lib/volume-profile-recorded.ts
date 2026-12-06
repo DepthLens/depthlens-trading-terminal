@@ -1,7 +1,7 @@
 // Recorded-trade Volume Profile for Binance BTCUSDT. Reads aggregated trade_levels (read-only RPC ob_trade_profile)
 // in fixed one-hour pages (closed pages cached, LRU) plus exact edge fragments, and stitches live Binance trades
 // strictly after the recorded cutoff so nothing is counted twice and no second is skipped.
-import { RECORDED_SYMBOL } from './heatmap-recorded';
+import { isRecordedSymbol, recorderRead, recorderSession } from './recorder-api';
 
 export type Level = [price: number, buy: number, sell: number];
 export type TradeProfile = { levels: Level[]; first: number | null; cutoff: number; to: number };
@@ -9,7 +9,7 @@ export type TailTrade = { time: number; price: number; size: number; buy: number
 
 const HOUR = 3600000;
 export const RECORDED_PROFILE_LIMIT_MS = 14 * 86400000;
-export const isRecordedProfile = (symbol: string) => symbol === RECORDED_SYMBOL;
+export const isRecordedProfile = isRecordedSymbol;
 
 // Price bin for the server sum: the largest tick multiple at most a quarter of a profile row (exact ticks for fine rows).
 export function profileBin(step: number, tick: number): number {
@@ -35,17 +35,15 @@ const cache = new Map<string, { at: number; closed: boolean; part: Part }>();
 const inflight = new Map<string, Promise<Part>>();
 let cacheUser: string | null = null;
 
-async function fetchPart(from: number, to: number, bin: number, userId: string): Promise<Part> {
+async function fetchPart(from: number, to: number, bin: number, userId: string, symbol: string): Promise<Part> {
   const closed = to < Date.now() - 60000;
-  const key = `${bin}:${from}:${to}`;
+  const key = `${symbol}:${bin}:${from}:${to}`;
   const hit = cache.get(key);
   if (hit && (hit.closed || Date.now() - hit.at < 5000)) { cache.delete(key); cache.set(key, hit); return hit.part; }
   const running = inflight.get(key);
   if (running) return running;
   const job = (async () => {
-    const { supabase } = await import('@/integrations/supabase/client');
-    const { data, error } = await supabase.rpc('ob_trade_profile' as never, { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString(), p_bin: bin } as never);
-    if (error) throw new Error((error as { message: string }).message);
+    const data = await recorderRead<{ first: string | null; cutoff: string | null; levels: Level[] }>('profile', symbol, { from, to, bin });
     const body = data as { first: string | null; cutoff: string | null; levels: Level[] } | null;
     if (!body) throw new Error('Recorded trades returned no response');
     const part: Part = { levels: Array.isArray(body.levels) ? body.levels : [], first: body.first ? Date.parse(body.first) : null, cutoff: body.cutoff ? Date.parse(body.cutoff) : closed ? to : from };
@@ -60,16 +58,13 @@ async function fetchPart(from: number, to: number, bin: number, userId: string):
 }
 
 // Loads the recorded trade levels for [from,to). Requests run 24 at a time (one UTC day in a single round); failures are never cached.
-export async function loadTradeProfile(from: number, to: number, bin: number): Promise<TradeProfile> {
-  const { supabase } = await import('@/integrations/supabase/client');
-  const { data: auth, error } = await supabase.auth.getSession();
-  if (error) throw new Error(error.message);
-  if (!auth.session) throw new Error('Sign in to read recorded trades');
-  if (cacheUser !== auth.session.user.id) { cache.clear(); cacheUser = auth.session.user.id; }
+export async function loadTradeProfile(from: number, to: number, bin: number, symbol: string): Promise<TradeProfile> {
+  const session = await recorderSession();
+  if (cacheUser !== session.user.id) { cache.clear(); cacheUser = session.user.id; }
   const start = Math.max(from, Date.now() - RECORDED_PROFILE_LIMIT_MS);
   const parts = profilePages(start, to), results: Part[] = new Array(parts.length);
   let next = 0;
-  const worker = async () => { while (next < parts.length) { const i = next++; const p = parts[i]; if (p) results[i] = await fetchPart(p.from, p.to, bin, auth.session.user.id); } };
+  const worker = async () => { while (next < parts.length) { const i = next++; const p = parts[i]; if (p) results[i] = await fetchPart(p.from, p.to, bin, session.user.id, symbol); } };
   await Promise.all(Array.from({ length: Math.min(24, parts.length) }, worker));
   const levels: Level[] = []; let first: number | null = null;
   for (const r of results) { if (!r) continue; for (const l of r.levels) levels.push(l); if (r.first !== null && (first === null || r.first < first)) first = r.first; }
@@ -78,18 +73,20 @@ export async function loadTradeProfile(from: number, to: number, bin: number): P
 }
 
 // Live Binance BTCUSDT trades (exact exchange time), kept 15 minutes, used only after the recorded cutoff.
-const tail: TailTrade[] = [];
-const listeners = new Set<(t: TailTrade) => void>();
-export function addTailTrade(t: TailTrade) {
+const tails = new Map<string, TailTrade[]>();
+const tailFor = (symbol: string) => { let tail = tails.get(symbol); if (!tail) { tail = []; tails.set(symbol, tail); } return tail; };
+const listeners = new Set<{ symbol: string; fn: (t: TailTrade) => void }>();
+export function addTailTrade(t: TailTrade, symbol = '') {
+  const tail = tailFor(symbol);
   tail.push(t);
   const cut = Date.now() - 15 * 60000;
   if (tail.length > 50000 || (tail[0] && tail[0].time < cut)) { let i = 0; while (i < tail.length && (tail[i]?.time ?? 0) < cut) i++; tail.splice(0, Math.max(i, tail.length - 50000)); }
-  for (const l of listeners) l(t);
+  for (const l of listeners) if (l.symbol === symbol) l.fn(t);
 }
-export const subscribeTail = (l: (t: TailTrade) => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
-export const tailAfter = (cutoff: number, to: number) => tail.filter(t => t.time >= cutoff && t.time < to);
-export const tailStart = () => tail[0]?.time ?? null;
-export function clearTail() { tail.length = 0; }
+export const subscribeTail = (fn: (t: TailTrade) => void, symbol = '') => { const l = { fn, symbol }; listeners.add(l); return () => { listeners.delete(l); }; };
+export const tailAfter = (cutoff: number, to: number, symbol = '') => tailFor(symbol).filter(t => t.time >= cutoff && t.time < to);
+export const tailStart = (symbol = '') => tailFor(symbol)[0]?.time ?? null;
+export function clearTail() { tails.clear(); }
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 // Honest coverage note for the period.

@@ -1,4 +1,4 @@
-import { decodeHour, HOUR_MS, hourOf, mergeSnapshots, objectKey } from './archive.js';
+import { decodeHour, HOUR_MS, hourOf, mergeSnapshots, objectKey, trimPrefix } from './archive.js';
 import { errText, log } from './log.js';
 import type { RecordedSnapshot } from './snapshot.js';
 import type { ObjectStore } from './storage.js';
@@ -54,6 +54,35 @@ export class HistorySource {
   }
 
   status() { return { cachedHours: this.cache.size, cacheMB: Math.round(this.bytes / 1e6), storageReads: this.storageReads, storageErrors: this.storageErrors, cacheHits: this.cacheHits }; }
+
+  private ranges = new Map<string, { at: number; value: { first: string | null; last: string | null } }>();
+  async range(symbol: string): Promise<{ first: string | null; last: string | null }> {
+    const hit = this.ranges.get(symbol);
+    if (hit && this.now() - hit.at < 300000) return hit.value;
+    const prefix = `${trimPrefix(this.prefix)}/${symbol}/`;
+    const hours = new Set<number>();
+    try {
+      for await (const key of this.store.list(prefix)) {
+        if (!key.startsWith(prefix)) continue;
+        const m = /^(\d{4}-\d{2}-\d{2})\/(\d{2})\.json\.gz$/.exec(key.slice(prefix.length));
+        if (!m) continue;
+        const t = Date.parse(`${m[1]}T${m[2]}:00:00Z`);
+        if (Number.isFinite(t)) hours.add(t);
+      }
+    } catch { throw new StorageReadError('history listing unavailable'); }
+    // Pending uploads and the forming hour remain readable before they exist in storage.
+    const current = hourOf(this.now());
+    for (let h = current - 10 * 86400000; h <= current; h += HOUR_MS) {
+      if (this.memory.buffered(symbol, h).length || this.memory.pending(symbol, h).length) hours.add(h);
+    }
+    const ordered = [...hours].sort((a,b) => a-b);
+    let first: string | null = null, last: string | null = null;
+    for (const h of ordered) { const rows = await this.hour(symbol, h); if (rows.length) { first = rows[0]?.ts ?? null; break; } }
+    for (const h of ordered.reverse()) { const rows = await this.hour(symbol, h); if (rows.length) { last = rows.at(-1)?.ts ?? null; break; } }
+    const value = { first, last };
+    this.ranges.set(symbol, { at: this.now(), value });
+    return value;
+  }
 
   /** Every snapshot of one pair for one UTC hour, stored and in-memory merged, sorted, no duplicate times. */
   async hour(symbol: string, hour: number): Promise<RecordedSnapshot[]> {

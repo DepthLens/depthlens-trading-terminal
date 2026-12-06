@@ -4,7 +4,7 @@ import { ROWS, type Column, type HeatTrade } from './heatmap-data';
 
 // Volumes are coin quantities; fifth entry is the exchange second offset within the 5s interval.
 export type RecordedSnapshot = { ts: string; source: string; mid: number; step: number; base: number; bids: number[]; asks: number[]; trade_levels?: [number, number, number, number, number][]; high?: number | null; low?: number | null; close?: number | null; price_points?: [number, number][] };
-export const RECORDED_SYMBOL = 'BTCUSDT';
+import { recorderRead, recorderSession } from './recorder-api';
 export const LONG_WINDOWS = [240] as const; // 4h only; older days via scroll-back and Go to
 const MAX_COLS = 2880;
 
@@ -56,21 +56,16 @@ export function thinColumns(cols: readonly Column[], everySec: number): Column[]
 
 const cache = new Map<string, { at: number; rows: RecordedSnapshot[] }>();
 // Fetch recorded snapshots older than `before`, thinned on the server. Cached for 60 seconds.
-export async function loadRecorded(windowMin: number, before: number): Promise<RecordedSnapshot[]> {
+export async function loadRecorded(windowMin: number, before: number, symbol: string): Promise<RecordedSnapshot[]> {
   const every = recordedEvery(windowMin);
-  const { supabase } = await import('@/integrations/supabase/client');
-  // Wait for persisted auth to hydrate before asking an authenticated-only RPC.
-  const { data: auth, error: authError } = await supabase.auth.getSession();
-  if (authError) throw new Error(authError.message);
-  if (!auth.session) throw new Error('Sign in to read recorded history');
-  const k = `${auth.session.user.id}:${windowMin}:${Math.floor(before / 60000)}`;
+  const session = await recorderSession();
+  const k = `${session.user.id}:${symbol}:${windowMin}:${Math.floor(before / 60000)}`;
   const hit = cache.get(k);
   if (hit && Date.now() - hit.at < 60000) return hit.rows;
   const from = new Date(Date.now() - windowMin * 60000).toISOString(), to = new Date(before).toISOString();
   const rows: RecordedSnapshot[] = [];
   for (let off = 0; off < MAX_COLS + 1000; off += 1000) {
-    const { data, error } = await supabase.rpc('ob_history', { p_from: from, p_to: to, p_every: every }).range(off, off + 999);
-    if (error) throw new Error(error.message);
+    const data = await recorderRead<RecordedSnapshot[]>('heatmap', symbol, { from, to, every, offset: off, limit: 1000 });
     if (!data) throw new Error('History returned no response');
     rows.push(...(data as RecordedSnapshot[]));
     if (data.length < 1000) break;
@@ -81,14 +76,9 @@ export async function loadRecorded(windowMin: number, before: number): Promise<R
 }
 
 export type RecorderStatus = { last: string | null; lastHour: number; gaps: number; maxGapSec: number; lastSource: string | null };
-export async function loadRecorderStatus(): Promise<RecorderStatus | null> {
-  const { supabase } = await import('@/integrations/supabase/client');
-  const { data: auth, error: authError } = await supabase.auth.getSession();
-  if (authError) throw new Error(authError.message);
-  if (!auth.session) throw new Error('Sign in to read recorder status');
-  const { data, error } = await supabase.rpc('ob_recorder_status');
-  if (error) throw new Error(error.message);
-  return data as RecorderStatus | null;
+export async function loadRecorderStatus(symbol: string): Promise<RecorderStatus | null> {
+  const data = await recorderRead<{ recorder: RecorderStatus }>('status', symbol);
+  return data.recorder;
 }
 
 export function historyRange(rows: readonly RecordedSnapshot[]): { from: number; to: number; count: number } | null {
@@ -128,21 +118,17 @@ export function fillGaps(live: readonly Column[], recorded: readonly Column[], f
 // Fallback browse-back span until the real oldest recorded time is known. The backend keeps whole UTC days
 // until the 400 MB budget is reached (oldest day removed first), so the real span comes from ob_retention_stats.
 export const RECORDED_RETENTION_MS = 7 * 86400000;
-let oldestRecorded: number | null = null;
-export const setRecordedOldest = (ms: number | null) => { oldestRecorded = ms !== null && Number.isFinite(ms) ? ms : null; };
-export const recordedOldestMs = (now = Date.now()) => oldestRecorded ?? now - RECORDED_RETENTION_MS;
-
+const oldestRecorded = new Map<string, number>();
+export const setRecordedOldest = (ms: number | null, symbol = '') => { if (ms !== null && Number.isFinite(ms)) oldestRecorded.set(symbol, ms); else oldestRecorded.delete(symbol); };
+export const recordedOldestMs = (now = Date.now(), symbol = '') => oldestRecorded.get(symbol) ?? now - RECORDED_RETENTION_MS;
 export type RetentionStats = { first: string | null; last: string | null; bytes: number; budget: number; perDay: number | null; oldestRemovedDay: string | null; warning: string | null };
-export async function loadRetentionStats(): Promise<RetentionStats | null> {
-  const { supabase } = await import('@/integrations/supabase/client');
-  const { data: auth } = await supabase.auth.getSession();
-  if (!auth.session) throw new Error('Sign in to read history status');
-  const { data, error } = await supabase.rpc('ob_retention_stats' as never);
-  if (error) throw new Error(error.message);
-  return data as RetentionStats | null;
+export async function loadRetentionStats(symbol: string): Promise<RetentionStats | null> {
+  const data = await recorderRead<{ retention: RetentionStats }>('status', symbol);
+  return data.retention;
 }
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 export function retentionLine(s: RetentionStats, now = Date.now()): string {
+  if (s.budget <= 0) return s.first ? `History kept: ${dayLabel(s.first)} – today · rolling history` : 'History kept: none yet';
   const mb = (b: number) => Math.round(b / 1e6);
   if (!s.first) return `History kept: none yet · Data ${mb(s.bytes)} MB of ${mb(s.budget)} MB`;
   const firstDay = Math.floor(Date.parse(s.first) / 86400000), today = Math.floor(now / 86400000);
@@ -162,27 +148,23 @@ export const pageSpanMs = (every: number) => every * 1000 * RECORDED_PAGE_ROWS;
 const pages = new Map<string, { at: number; closed: boolean; rows: RecordedSnapshot[] }>();
 const inflight = new Map<string, Promise<RecordedSnapshot[]>>();
 let pageUser: string | null = null;
-const pageKey = (every: number, page: number) => `${every}:${page}`;
-export function peekRecordedPage(every: number, page: number, now = Date.now()): RecordedSnapshot[] | null {
-  const hit = pages.get(pageKey(every, page));
+const pageKey = (every: number, page: number, symbol: string) => `${symbol}:${every}:${page}`;
+export function peekRecordedPage(every: number, page: number, now = Date.now(), symbol = ''): RecordedSnapshot[] | null {
+  const hit = pages.get(pageKey(every, page, symbol));
   if (!hit) return null;
   if (!hit.closed && now - hit.at >= 30000) return null;
-  pages.delete(pageKey(every, page)); pages.set(pageKey(every, page), hit); // refresh LRU order
+  pages.delete(pageKey(every, page, symbol)); pages.set(pageKey(every, page, symbol), hit); // refresh LRU order
   return hit.rows;
 }
-export function loadRecordedPage(every: number, page: number): Promise<RecordedSnapshot[]> {
-  const k = pageKey(every, page);
+export function loadRecordedPage(every: number, page: number, symbol: string): Promise<RecordedSnapshot[]> {
+  const k = pageKey(every, page, symbol);
   const running = inflight.get(k);
   if (running) return running;
   const job = (async () => {
-    const { supabase } = await import('@/integrations/supabase/client');
-    const { data: auth, error: authError } = await supabase.auth.getSession();
-    if (authError) throw new Error(authError.message);
-    if (!auth.session) throw new Error('Sign in to read recorded history');
-    if (pageUser !== auth.session.user.id) { pages.clear(); pageUser = auth.session.user.id; }
+    const session = await recorderSession();
+    if (pageUser !== session.user.id) { pages.clear(); pageUser = session.user.id; }
     const span = pageSpanMs(every), from = page * span, to = from + span;
-    const { data, error } = await supabase.rpc('ob_history', { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString(), p_every: every }).range(0, RECORDED_PAGE_ROWS - 1);
-    if (error) throw new Error(error.message);
+    const data = await recorderRead<RecordedSnapshot[]>('heatmap', symbol, { from, to, every, offset: 0, limit: RECORDED_PAGE_ROWS });
     if (!data) throw new Error('History returned no response');
     const rows = data as RecordedSnapshot[];
     pages.set(k, { at: Date.now(), closed: to < Date.now() - 60000, rows });

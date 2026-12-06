@@ -27,7 +27,7 @@ export function HeatmapProPanel({ pro, update, alerts, updateAlerts, recordedNot
   };
   return <div className={`space-y-1 ${mobile ? 'text-sm' : 'text-xs'}`} data-testid="heatmap-pro-panel">
     <p className="text-t-muted" data-testid="depth-note">{DEPTH_NOTE}</p>
-    {recordedNote && <p className="text-t-muted">Recorded history: BTCUSDT only</p>}
+    {recordedNote && <p className="text-t-muted">Live history only</p>}
     <div className={head}>Colour scale</div>
     <Toggle mobile={mobile} label="Auto-fit price range" checked={pro.autoFit} onChange={v => update({ autoFit: v })} />
     <label className="flex items-center justify-between gap-2 text-t-muted">Lower cut-off P{pro.lowCut}<input type="range" min={0} max={50} step={1} value={pro.lowCut} onChange={e => update({ lowCut: Number(e.target.value) })} aria-label="Lower cut-off" className="w-32 accent-current" /></label>

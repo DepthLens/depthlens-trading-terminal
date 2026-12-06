@@ -55,7 +55,7 @@ export function applyProfileDelta(rows: ProfileRow[], trade: ProfileDelta, from:
 export function addProfileTrade(symbol: string, tick: LivePrice) {
   if (tick.source !== 'trade' || !tick.exchange || !tick.size || tick.size <= 0) return;
   // Recorded BTCUSDT history is Binance; only Binance live trades may extend it.
-  if (tick.exchange === 'binance' && isRecordedProfile(symbol)) addTailTrade({ time: tick.time, price: tick.price, size: tick.size, buy: tick.side === 'Buy' ? tick.size : 0 });
+  if (tick.exchange === 'binance' && isRecordedProfile(symbol)) addTailTrade({ time: tick.time, price: tick.price, size: tick.size, buy: tick.side === 'Buy' ? tick.size : 0 }, symbol);
   const e = entry(tick.exchange,symbol), receivedAt = tick.receivedAt ?? Date.now();
   const time = Math.floor(tick.time / 60000) * 60000, key = `${time}:${tick.price}`, old=e.live.get(key);
   if(old) {old.volume+=tick.size;old.buy+=tick.side==='Buy'?tick.size:0;old.receivedAt=receivedAt;}

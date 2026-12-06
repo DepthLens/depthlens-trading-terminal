@@ -5,8 +5,8 @@
 import { deltaBar, type DeltaBar } from './cvd-data';
 import type { TailTrade } from './footprint-recorded';
 
-export const CVD_RECORDED_SYMBOL = 'BTCUSDT';
-export const isRecordedCvd = (symbol: string) => symbol === CVD_RECORDED_SYMBOL;
+import { isRecordedSymbol, recorderRead, recorderSession } from './recorder-api';
+export const isRecordedCvd = isRecordedSymbol;
 export const CVD_PAGE_MS = 6 * 3600000, CVD_MAX_PAGES = 36;
 const OPEN_REFRESH_MS = 20000;
 
@@ -22,17 +22,18 @@ export function parseCvdPage(raw: RawCvd | null, from: number, to: number, now =
   return { from, to, at: now, closed: to < now - 60000, first: time(raw?.first), cutoff: time(raw?.cutoff), minutes };
 }
 
-const pages = new Map<number, CvdPage>();
-const inflight = new Map<number, Promise<CvdPage>>();
-let pageUser: string | null = null, lastError: { at: number; message: string } | null = null;
-export const cvdRecordedError = (now = Date.now()) => lastError && now - lastError.at < 15000 ? lastError.message : null;
-export function peekCvdPage(index: number) { const hit = pages.get(index); if (hit) { pages.delete(index); pages.set(index, hit); } return hit ?? null; }
-export function putCvdPage(index: number, page: CvdPage) {
-  pages.set(index, page);
+const pages = new Map<string, CvdPage>();
+const inflight = new Map<string, Promise<CvdPage>>();
+let pageUser: string | null = null;
+const errors = new Map<string, { at: number; message: string }>();
+export const cvdRecordedError = (now = Date.now(), symbol = '') => { const error = errors.get(symbol); return error && now - error.at < 15000 ? error.message : null; };
+export function peekCvdPage(index: number, symbol = '') { const hit = pages.get(`${symbol}:${index}`); if (hit) { pages.delete(`${symbol}:${index}`); pages.set(`${symbol}:${index}`, hit); } return hit ?? null; }
+export function putCvdPage(index: number, page: CvdPage, symbol = '') {
+  pages.set(`${symbol}:${index}`, page);
   while (pages.size > CVD_MAX_PAGES) { const oldest = pages.keys().next().value; if (oldest === undefined) break; pages.delete(oldest); }
 }
 export const cvdPageCount = () => pages.size;
-export function clearCvdPages() { pages.clear(); inflight.clear(); pageUser = null; lastError = null; }
+export function clearCvdPages() { pages.clear(); inflight.clear(); pageUser = null; errors.clear(); }
 export function cvdPagesFor(from: number, to: number): number[] {
   const out: number[] = [];
   for (let i = Math.floor(from / CVD_PAGE_MS); i * CVD_PAGE_MS < to; i++) out.push(i);
@@ -40,32 +41,29 @@ export function cvdPagesFor(from: number, to: number): number[] {
 }
 const needsLoad = (p: CvdPage | null, now = Date.now()) => !p || (!p.closed && now - p.at >= OPEN_REFRESH_MS);
 
-function loadCvdPage(index: number): Promise<CvdPage> {
-  const running = inflight.get(index); if (running) return running;
+export function loadCvdPage(index: number, symbol: string): Promise<CvdPage> {
+  const key = `${symbol}:${index}`;
+  const running = inflight.get(key); if (running) return running;
   const job = (async () => {
-    const { supabase } = await import('@/integrations/supabase/client');
-    const { data: auth, error: authError } = await supabase.auth.getSession();
-    if (authError) throw new Error(authError.message);
-    if (!auth.session) throw new Error('Sign in to read recorded trades');
-    if (pageUser !== auth.session.user.id) { pages.clear(); pageUser = auth.session.user.id; }
+    const session = await recorderSession();
+    if (pageUser !== session.user.id) { pages.clear(); pageUser = session.user.id; }
     const from = index * CVD_PAGE_MS, to = from + CVD_PAGE_MS;
-    const { data, error } = await supabase.rpc('ob_cvd' as never, { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() } as never);
-    if (error) throw new Error((error as { message: string }).message);
+    const data = await recorderRead<RawCvd>('cvd', symbol, { from, to });
     if (!data) throw new Error('Recorded CVD returned no response');
     const page = parseCvdPage(data as RawCvd, from, to);
-    putCvdPage(index, page); lastError = null;
+    putCvdPage(index, page, symbol); errors.delete(symbol);
     return page;
-  })().catch(e => { lastError = { at: Date.now(), message: e instanceof Error ? e.message : String(e) }; throw e; }).finally(() => inflight.delete(index));
-  inflight.set(index, job);
+  })().catch(e => { errors.set(symbol, { at: Date.now(), message: e instanceof Error ? e.message : String(e) }); throw e; }).finally(() => inflight.delete(key));
+  inflight.set(key, job);
   return job;
 }
 /** Load missing or stale pages (3 in parallel); resolves true when anything new arrived. */
-export async function ensureCvdPages(indexes: number[]): Promise<boolean> {
-  const todo = indexes.filter(i => needsLoad(peekCvdPage(i)) && !inflight.has(i));
-  if (!todo.length || cvdRecordedError()) return false;
+export async function ensureCvdPages(indexes: number[], symbol: string): Promise<boolean> {
+  const todo = indexes.filter(i => needsLoad(peekCvdPage(i, symbol)) && !inflight.has(`${symbol}:${i}`));
+  if (!todo.length || cvdRecordedError(Date.now(), symbol)) return false;
   let changed = false;
   for (let i = 0; i < todo.length; i += 3) {
-    const results = await Promise.allSettled(todo.slice(i, i + 3).map(loadCvdPage));
+    const results = await Promise.allSettled(todo.slice(i, i + 3).map(index => loadCvdPage(index, symbol)));
     if (results.some(r => r.status === 'fulfilled')) changed = true;
     if (results.some(r => r.status === 'rejected')) break;
   }
@@ -90,7 +88,7 @@ export function mergeRecordedCvd(a: { from: number; now: number; pages: (CvdPage
     let i = a.trades.length;
     while (i > 0 && (a.trades[i - 1]?.time ?? 0) >= a.cutoff) i--;
     for (; i < a.trades.length; i++) {
-      const t = a.trades[i]!; if (t.time > a.now + 60000) continue;
+      const t = a.trades[i]; if (!t) continue; if (t.time > a.now + 60000) continue;
       const m = Math.floor(t.time / 60000) * 60000; if (m < a.from) continue;
       let b = out.get(m); if (!b) { b = deltaBar(m, 0, 0); out.set(m, b); }
       const s = t.sell ? -1 : 1;

@@ -1,8 +1,9 @@
+import { useRecordedSymbol } from '@/hooks/use-recorded-symbol';
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import { BaselineSeries, CandlestickSeries, HistogramSeries, LineStyle, type AutoscaleInfo, type ISeriesApi, type UTCTimestamp } from 'lightweight-charts';
 import type { ProfileChart } from './VolumeProfile';
 import { aggregateDeltas, buildCvd, cvdPaneHeight, formatCvd, type CvdBar, type CvdSettings, type DeltaBar } from '@/lib/cvd-data';
-import { cvdLiveCutoff, cvdPagesFor, cvdRecordedError, ensureCvdPages, isRecordedCvd, joinCvdBars, mergeRecordedCvd, peekCvdPage } from '@/lib/cvd-recorded';
+import { cvdLiveCutoff, cvdPagesFor, cvdRecordedError, ensureCvdPages, joinCvdBars, mergeRecordedCvd, peekCvdPage } from '@/lib/cvd-recorded';
 import { ensureRecordingStart, recordingStartMs } from '@/lib/footprint-recorded';
 import { binanceFootprintFeed, footprintLiveExchange, footprintTail, peekFootprint } from '@/lib/footprint-store';
 import { cvdData, loadBinanceCvd, loadBybitCvd, subscribeCvd } from '@/lib/cvd-store';
@@ -11,6 +12,7 @@ import { CvdResetPrimitive, checkPaneAlignment } from '@/lib/cvd-pane';
 export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobile, revision, onHeight }: {
   chartRef:MutableRefObject<ProfileChart|null>; hostRef:MutableRefObject<HTMLDivElement|null>; symbol:string; minutes:number; source:'binance'|'bybit'; settings:CvdSettings; mobile:boolean; revision:number; onHeight:(ratio:number)=>void;
 }) {
+  const recordedPair = useRecordedSymbol(symbol);
   const legendRef = useRef<HTMLDivElement>(null), noteRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef(settings); settingsRef.current = settings;
   const heightRef = useRef(onHeight); heightRef.current = onHeight;
@@ -19,9 +21,9 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
   useEffect(()=>{ sizeRef.current?.(); },[settings.height]);
   // BTCUSDT: the forming candle needs Binance trades even when Auto picks Bybit (shared with Footprint, one socket).
   useEffect(()=>{
-    if(!isRecordedCvd(symbol)||source==='binance')return;
+    if(!recordedPair||source==='binance')return;
     return binanceFootprintFeed(symbol,peekFootprint('binance',symbol)?.tick??.1);
-  },[symbol,source]);
+  },[symbol,source,recordedPair]);
   useEffect(()=>{
     const api=chartRef.current, host=hostRef.current, legend=legendRef.current, note=noteRef.current;
     if(!api||api.disposed||!host||!legend||!note)return;
@@ -42,7 +44,7 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
     const marks=new CvdResetPrimitive(chart,api.colors.muted);pane.attachPrimitive(marks);
     let disposed=false,frame=0,hoverTime:number|null=null, visibleFrom=-Infinity, rebasing:ReturnType<typeof setTimeout>|undefined;
     let rows:CvdBar[]=[],dragged=false,lastHeight=0,loadFrom=Date.now();
-    const recorded=()=>{const start=recordingStartMs();return isRecordedCvd(symbol)&&start!==null?{start}:null;};
+    const recorded=()=>{const start=recordingStartMs(symbol);return recordedPair&&start!==null?{start}:null;};
     const position=()=>{
       if(disposed||api.disposed)return;
       const element=pane.getHTMLElement();if(!element||!host.parentElement)return;
@@ -73,15 +75,15 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
       const rec=recorded();
       if(rec){
         const older=cvdData('binance',symbol,minutes,settings.mode==='Candles'),now=Date.now();
-        const from=Math.max(rec.start,loadFrom),list=cvdPagesFor(from,now).map(peekCvdPage);
+        const from=Math.max(rec.start,loadFrom),list=cvdPagesFor(from,now).map(index=>peekCvdPage(index,symbol));
         const live=footprintLiveExchange(source,symbol,now);
         const merged=mergeRecordedCvd({from:rec.start,now,pages:list,cutoff:cvdLiveCutoff(list.filter((p):p is NonNullable<typeof p>=>!!p),now),trades:footprintTail(live,symbol).trades});
         const at=(t:number)=>new Date(t).toISOString().slice(11,16);
         if(merged){
           const bars:DeltaBar[]=joinCvdBars(older.bars,aggregateDeltas(merged,minutes),rec.start,minutes);
           data={...older,bars,error:'',first:bars[0]?.time??null};
-          recordedNote=`Source: recorded trades (Binance BTCUSDT) from ${at(rec.start)} UTC · ${live==='binance'?'Live candle: Binance':'Live candle: Bybit (different exchange, not comparable)'}${visibleFrom<rec.start||loadFrom<rec.start?` · before ${at(rec.start)}: not recorded (Binance candle totals)`:''}`;
-        }else recordedNote=cvdRecordedError()??'Loading recorded trades…';
+          recordedNote=`Source: recorded trades (Binance ${symbol}) from ${at(rec.start)} UTC · ${live==='binance'?'Live candle: Binance':'Live candle: Bybit (different exchange, not comparable)'}${visibleFrom<rec.start||loadFrom<rec.start?` · before ${at(rec.start)}: not recorded (Binance candle totals)`:''}`;
+        }else recordedNote=cvdRecordedError(Date.now(), symbol)??'Loading recorded trades…';
       }
       rows=buildCvd(data.bars,settingsRef.current.anchor,settingsRef.current.unit,visibleFrom);
       const times=new Map(rows.map(b=>[b.time/1000,b]));
@@ -98,12 +100,12 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
     };
     const schedule=()=>{if(!frame&&!disposed)frame=requestAnimationFrame(render);};
     const load=()=>{
-      if(isRecordedCvd(symbol)){
+      if(recordedPair){
         const visible=chart.timeScale().getVisibleRange(),from=visible?Number(visible.from)*1000:Date.now();
         const s=settingsRef.current;loadFrom=s.anchor==='Daily UTC'?Math.floor(from/86400000)*86400000:s.anchor==='Weekly'?Math.floor((from-4*86400000)/(7*86400000))*7*86400000+4*86400000:from;
-        void ensureRecordingStart().then(start=>{
+        void ensureRecordingStart(symbol).then(start=>{
           if(disposed)return;schedule();
-          if(start!==null)void ensureCvdPages(cvdPagesFor(Math.max(start,loadFrom),Date.now())).then(schedule);
+          if(start!==null)void ensureCvdPages(cvdPagesFor(Math.max(start,loadFrom),Date.now()),symbol).then(schedule);
           // Older candles (before the recording) keep Binance candle totals.
           if(start===null||loadFrom<start||source==='binance')void loadBinanceCvd(symbol,minutes,loadFrom).then(schedule);
           if(start===null&&source==='bybit')void loadBybitCvd(symbol).then(schedule);
@@ -132,7 +134,7 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
     const observer=new ResizeObserver(()=>{position();if(pane.getHeight()<90)pane.setHeight(90);});observer.observe(host);
     const unsubscribe=subscribeCvd(schedule);
     // Recorded mode: repaint the forming candle from live Binance trades once a second and refresh the open page.
-    const ticker=isRecordedCvd(symbol)?setInterval(()=>{schedule();const start=recordingStartMs();if(start!==null)void ensureCvdPages(cvdPagesFor(Math.max(start,Date.now()-60000),Date.now())).then(schedule);},1000):undefined;
+    const ticker=recordedPair?setInterval(()=>{schedule();const start=recordingStartMs(symbol);if(start!==null)void ensureCvdPages(cvdPagesFor(Math.max(start,Date.now()-60000),Date.now()),symbol).then(schedule);},1000):undefined;
     const alignment=()=>checkPaneAlignment(chart);
     (window as Window&{checkPaneAlignment?:typeof alignment}).checkPaneAlignment=alignment;
     size();load();schedule();if(range)chart.timeScale().setVisibleLogicalRange(range);viewport();
@@ -142,6 +144,6 @@ export function Cvd({ chartRef, hostRef, symbol, minutes, source, settings, mobi
       host.parentElement?.style.removeProperty('--cvd-h');
       if(!api.disposed){chart.clearCrosshairPosition();chart.unsubscribeCrosshairMove(crosshair);chart.timeScale().unsubscribeVisibleLogicalRangeChange(viewport);pane.detachPrimitive(marks);chart.removePane(pane.paneIndex());chart.priceScale('right',0).applyOptions({minimumWidth:oldMin});}
     };
-  },[chartRef,hostRef,symbol,minutes,source,settings.mode,mobile,revision]);
+  },[chartRef,hostRef,symbol,minutes,source,settings.mode,mobile,revision,recordedPair]);
   return <><div ref={legendRef} data-testid="cvd-legend" className="pointer-events-none absolute left-3 z-10 max-w-[calc(100%-100px)] text-xs tabular-nums"/><div ref={noteRef} data-testid="cvd-note" className="pointer-events-none absolute left-3 z-10 max-w-[calc(100%-100px)] truncate text-[10px] text-t-muted"/></>;
 }

@@ -138,3 +138,9 @@
 - [ ] Intermittent "Value is null" chart error (phone, Binance 1h, seen once, not reproduced)
 - [ ] Signed-in checks (recorded history paging, 10-minute runs) not possible from the assistant session
 - [x] Heatmap Wall lines (live + recorded, settings, info tooltip)
+
+## Recorder API integration
+- [x] Discover recorded pairs and replace all four history transports, preserving paging and live joins; symbol-isolated caches, fresh tokens and bounded abortable requests.
+- [x] Frontend and recorder suites pass; desktop/390×844 landing, signed-out terminal redirect (zero history requests), and real Bybit Pressure Live pass with no page errors. Recorder type check passes.
+- [x] Configure VITE_RECORDER_URL to the supplied Railway address; deployed /health is healthy with all 20 pairs fresh.
+- [ ] Real signed-in four-tool scroll-back, boundary and protected terminal overlay smoke: blocked because Railway still returns 404 for /api/history/pairs until this recorder revision is deployed, and this user-managed Supabase project cannot supply an assistant session. No auth/role changes made.

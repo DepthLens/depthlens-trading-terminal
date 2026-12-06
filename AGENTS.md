@@ -31,7 +31,7 @@
 - DOM ladder grouping/auto-size/wall rules live in browser-safe `dom-ladder.ts`; `DomLadder.tsx` only reads the existing order-book engine on a ≤10 fps canvas loop and never stores the ladder in React state or opens sockets.
 - CVD exact deltas and cached exchange history live in browser-safe cvd-data/cvd-store; Cvd uses a native lightweight-charts pane sharing the existing time scale, native resize separator, price-axis width and crosshair, with existing LiveQuote feed only. Execution IDs deduplicate recent Bybit trades against live trades; Binance kline totals replace rather than accumulate.
 
-- BTCUSDT SQL history uses a contiguous trade cursor, per-second prices and authenticated reads; live book wins, failures are not cached, and browser-safe bubble rules unify live/recorded units and sizing.
+- Recorded history uses the browser-only recorder-api transport with fresh Supabase bearer tokens, API pair discovery, bounded abortable requests and no automatic retries after failure; symbol-namespaced tool caches preserve paging and recorded/live cutoffs so exchange feeds remain independent.
 - Auth gate: `src/routes/_authenticated/`; beta/admin changes only via SQL functions so users can't self-escalate.
 - No Forex terminal: TerminalView is the single crypto futures terminal (no forex prop); TradFi perpetuals like XAUUSDT live in its normal pair list. Removed by user request.
 - Heatmap time navigation builds a time-linear grid via browser-safe `buildNavColumns` from the live buffer plus fixed-size recorded pages (`loadRecordedPage`, cached, failures never cached); empty slots stay blank so missing history is never invented.

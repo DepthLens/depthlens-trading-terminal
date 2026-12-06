@@ -4,7 +4,15 @@ import type { Column } from '@/lib/heatmap-data';
 import { ROWS } from '@/lib/heatmap-data';
 
 const mocks = vi.hoisted(() => ({ session: vi.fn(), rpc: vi.fn(), page: vi.fn() }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: mocks.session }, rpc: mocks.rpc } }));
+vi.mock('@/lib/recorder-api', () => ({
+  recorderSession: async () => { const { data } = await mocks.session(); if (!data.session) throw new Error('Sign in'); return data.session; },
+  recorderRead: async (_kind: string, _symbol: string, params: Record<string, unknown>) => {
+    mocks.rpc(_kind, params);
+    const { data, error } = await mocks.page();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+}));
 
 describe('authenticated history reads', () => {
   beforeEach(() => {
@@ -14,24 +22,24 @@ describe('authenticated history reads', () => {
   });
   it('does not call history without a restored signed-in session', async () => {
     mocks.session.mockResolvedValue({ data: { session: null }, error: null });
-    await expect(loadRecorded(15, 100000)).rejects.toThrow('Sign in');
+    await expect(loadRecorded(15, 100000, 'BTCUSDT')).rejects.toThrow('Sign in');
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
-  it('surfaces RPC failures and retries instead of caching a failed empty result', async () => {
+  it('does not cache transport failures as empty history', async () => {
     mocks.page.mockResolvedValueOnce({ data: null, error: { message: 'permission denied' } }).mockResolvedValueOnce({ data: [{ ts: '2026-11-25T00:00:00Z' }], error: null });
-    await expect(loadRecorded(60, 200000)).rejects.toThrow('permission denied');
-    expect(await loadRecorded(60, 200000)).toHaveLength(1);
+    await expect(loadRecorded(60, 200000, 'BTCUSDT')).rejects.toThrow('permission denied');
+    expect(await loadRecorded(60, 200000, 'BTCUSDT')).toHaveLength(1);
     expect(mocks.page).toHaveBeenCalledTimes(2);
   });
   it('does not reuse history for a different cutoff', async () => {
     mocks.page.mockResolvedValue({ data: [], error: null });
-    await loadRecorded(240, 300000); await loadRecorded(240, 900000);
+    await loadRecorded(240, 300000, 'BTCUSDT'); await loadRecorded(240, 900000, 'BTCUSDT');
     expect(mocks.page).toHaveBeenCalledTimes(2);
-    expect(mocks.rpc.mock.calls[1]?.[1]?.p_to).toBe(new Date(900000).toISOString());
+    expect(mocks.rpc.mock.calls[1]?.[1]?.to).toBe(new Date(900000).toISOString());
   });
   it('surfaces status read failures', async () => {
-    mocks.rpc.mockResolvedValue({ data: null, error: { message: 'status unavailable' } });
-    await expect(loadRecorderStatus()).rejects.toThrow('status unavailable');
+    mocks.page.mockResolvedValue({ data: null, error: { message: 'status unavailable' } });
+    await expect(loadRecorderStatus('BTCUSDT')).rejects.toThrow('status unavailable');
   });
   it('reports the real snapshot range and count', () => {
     const row = { source: 'binance', mid: 100, step: 1, base: 90, bids: [], asks: [] };
