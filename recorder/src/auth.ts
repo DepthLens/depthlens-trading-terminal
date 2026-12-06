@@ -1,12 +1,13 @@
-import { createHmac, createPublicKey, timingSafeEqual, verify, type KeyObject } from 'node:crypto';
+import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import { errText, log } from './log.js';
 
-// Supabase access-token check, network-free except the optional JWKS download.
-// HS256 tokens are checked with SUPABASE_JWT_SECRET; ES256/RS256 tokens (Supabase signing keys) with the project's
-// public keys from SUPABASE_URL/auth/v1/.well-known/jwks.json. Only signed-in users (role "authenticated") pass.
+// Supabase access-token check, network-free except the JWKS download.
+// Only asymmetric tokens (ES256 = ECC P-256, or RS256) signed by one of the project's published public keys
+// (SUPABASE_URL/auth/v1/.well-known/jwks.json) pass; there is no shared secret and HS256 is always rejected.
+// Only signed-in users (role "authenticated") pass.
 export type AuthResult = { ok: true; sub: string } | { ok: false; reason: string };
 export type KeyLookup = (kid: string | undefined, alg: string) => Promise<KeyObject | null>;
-export type VerifyOptions = { hsSecret?: string; keys?: KeyLookup; issuer?: string; now?: number };
+export type VerifyOptions = { keys: KeyLookup; issuer?: string; now?: number };
 
 const b64 = (s: string): Buffer => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
 const SKEW_S = 30;
@@ -22,12 +23,8 @@ export async function verifySupabaseToken(token: string, o: VerifyOptions): Prom
   const alg = header.alg ?? '';
   let valid = false;
   try {
-    if (alg === 'HS256') {
-      if (!o.hsSecret) return { ok: false, reason: 'HS256 tokens are not accepted' };
-      const want = createHmac('sha256', o.hsSecret).update(data).digest();
-      valid = want.length === sig.length && timingSafeEqual(want, sig);
-    } else if (alg === 'ES256' || alg === 'RS256') {
-      const key = o.keys ? await o.keys(header.kid, alg) : null;
+    if (alg === 'ES256' || alg === 'RS256') {
+      const key = await o.keys(header.kid, alg);
       if (!key) return { ok: false, reason: 'unknown signing key' };
       valid = alg === 'ES256' ? verify('sha256', data, { key, dsaEncoding: 'ieee-p1363' }, sig) : verify('sha256', data, key, sig);
     } else return { ok: false, reason: 'unsupported algorithm' };
@@ -46,19 +43,36 @@ export async function verifySupabaseToken(token: string, o: VerifyOptions): Prom
   return { ok: true, sub };
 }
 
-/** Caches the project's public signing keys; refreshes every 10 min and on an unknown key id (at most every 30 s). */
+/**
+ * Caches the project's public signing keys (fetched over HTTPS). Refreshes every 10 minutes and immediately when a
+ * token names a key id not in the cache, so a key rotation works without a redeploy. Concurrent refreshes share one
+ * request, and unknown-key refreshes run at most once per `minGapMs` so junk tokens cannot flood Supabase.
+ * When a fetch fails the cached keys are dropped: every token is rejected until the key set loads again.
+ */
 export class JwksKeys {
   private keys = new Map<string, KeyObject>();
   private loadedAt = 0;
   private lastTry = 0;
   private loading: Promise<void> | null = null;
-  constructor(private readonly url: string, private readonly fetchFn: typeof fetch = fetch, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly url: string,
+    private readonly fetchFn: typeof fetch = fetch,
+    private readonly now: () => number = Date.now,
+    private readonly opts: { refreshMs?: number; minGapMs?: number } = {},
+  ) {
+    if (!/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/i.test(url)) throw new Error('JWKS URL must use HTTPS');
+  }
 
-  lookup: KeyLookup = async (kid) => {
-    const stale = this.now() - this.loadedAt > 600_000;
-    if ((stale || !kid || !this.keys.has(kid)) && this.now() - this.lastTry > 30_000) await this.refresh();
-    if (kid) return this.keys.get(kid) ?? null;
-    return this.keys.size === 1 ? [...this.keys.values()][0] ?? null : null;
+  lookup: KeyLookup = async (kid, alg) => {
+    const refreshMs = this.opts.refreshMs ?? 600_000, minGapMs = this.opts.minGapMs ?? 5_000;
+    const expired = this.loadedAt > 0 && this.now() - this.loadedAt > refreshMs; // periodic refresh
+    const unknown = !kid || !this.keys.has(kid); // also true while no key set is loaded
+    if (this.loading) await this.loading;
+    else if (expired || (unknown && this.now() - this.lastTry >= minGapMs)) await this.refresh();
+    const key = kid ? this.keys.get(kid) : this.keys.size === 1 ? [...this.keys.values()][0] : undefined;
+    if (!key) return null;
+    // The key type must match the token's algorithm (EC for ES256, RSA for RS256).
+    return (alg === 'ES256' && key.asymmetricKeyType === 'ec') || (alg === 'RS256' && key.asymmetricKeyType === 'rsa') ? key : null;
   };
 
   private refresh(): Promise<void> {
@@ -69,9 +83,16 @@ export class JwksKeys {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = await res.json() as { keys?: (Record<string, unknown> & { kid?: string })[] };
         const next = new Map<string, KeyObject>();
-        for (const jwk of body.keys ?? []) if (jwk.kid) next.set(jwk.kid, createPublicKey({ key: jwk as never, format: 'jwk' }));
+        for (const jwk of body.keys ?? []) {
+          if (!jwk.kid || (jwk['kty'] !== 'EC' && jwk['kty'] !== 'RSA')) continue; // public asymmetric keys only
+          next.set(jwk.kid, createPublicKey({ key: jwk as never, format: 'jwk' }));
+        }
+        if (!next.size) throw new Error('key set has no usable public keys');
         this.keys = next; this.loadedAt = this.now();
-      } catch (e) { log.error('history: could not load Supabase signing keys', { url: this.url, error: errText(e) }); }
+      } catch (e) {
+        this.keys = new Map(); this.loadedAt = 0; // fail closed: no keys, every token rejected
+        log.error('history: could not load Supabase signing keys', { url: this.url, error: errText(e) });
+      }
     })().finally(() => { this.loading = null; });
     return this.loading;
   }

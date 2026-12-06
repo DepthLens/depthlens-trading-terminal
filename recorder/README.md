@@ -85,9 +85,11 @@ shapes the web app's history readers already parse:
   endpoints this equals `cutoff`: a range ending within the last 60 s drops its newest second, so the app adds
   live trades from `cutoff` on. Heatmap pages also send `X-Has-More: true` when `limit` cut them short.
 - **Access:** every request needs `Authorization: Bearer <Supabase access token>` of a signed-in user. Tokens are
-  verified with the project's public signing keys (`SUPABASE_URL`) and/or the legacy `SUPABASE_JWT_SECRET`; missing,
-  expired or tampered tokens get 401. Browser requests are accepted only from `ALLOWED_ORIGINS` (403 otherwise).
-  Unknown symbols and ranges over the limit get 400. If neither verification variable is set the API answers 503 and
+  verified only with the project's published public keys (ECC P-256 / ES256), fetched over HTTPS from
+  `SUPABASE_URL/auth/v1/.well-known/jwks.json`, cached and refreshed every 10 minutes and at once when a token names
+  a key the service has not seen (so key rotation needs no redeploy). No JWT secret is used or stored. Missing,
+  expired, tampered or unknown-key tokens get 401; if the key set cannot be fetched every token is rejected. Browser requests are accepted only from `ALLOWED_ORIGINS` (403 otherwise).
+  Unknown symbols and ranges over the limit get 400. If `SUPABASE_URL` is not set the API answers 503 and
   recording carries on.
 - **Caching:** ranges that ended more than 3 minutes ago are sent with `Cache-Control: private, max-age=86400,
   immutable`; anything newer with `private, max-age=5`. (`private`: browsers cache it, shared caches do not, so data
@@ -112,7 +114,6 @@ All settings come from environment variables; nothing secret is in the code or t
 | `R2_PREFIX` | no | default `depthlens` |
 | `PORT` | no | health + read API port, default 8080 (Railway sets it) |
 | `SUPABASE_URL` | for the read API | e.g. `https://<project-ref>.supabase.co`; its public signing keys verify access tokens |
-| `SUPABASE_JWT_SECRET` | optional | legacy JWT secret, only if the project still issues HS256 tokens |
 | `ALLOWED_ORIGINS` | no | comma-separated web origins (`*` = one label); defaults to the app's published + preview domains and localhost |
 | `HISTORY_MAX_RANGE_HOURS` | no | longest range per request, default 24 |
 | `HISTORY_CACHE_MB` | no | in-memory cache of decoded stored hours, default 160 |

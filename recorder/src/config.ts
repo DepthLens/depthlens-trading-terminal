@@ -9,10 +9,8 @@ export type Config = {
   depthWs: string;
   tradeWs: string;
   api: {
-    /** Supabase project URL; its public signing keys verify ES256/RS256 access tokens. */
+    /** Supabase project URL; its published public signing keys (JWKS) verify access tokens. No secret is used. */
     supabaseUrl: string;
-    /** Legacy Supabase JWT secret for HS256 access tokens. */
-    jwtSecret: string;
     allowedOrigins: string[];
     maxRangeMs: number;
     cacheBytes: number;
@@ -54,7 +52,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     tradeWs: v('BINANCE_TRADE_WS') || 'wss://fstream.binance.com/market/stream',
     api: {
       supabaseUrl: v('SUPABASE_URL').replace(/\/+$/, ''),
-      jwtSecret: v('SUPABASE_JWT_SECRET'),
       allowedOrigins: v('ALLOWED_ORIGINS') ? v('ALLOWED_ORIGINS').split(',').map(s => s.trim()).filter(Boolean) : [...DEFAULT_ORIGINS],
       maxRangeMs: positive(v('HISTORY_MAX_RANGE_HOURS'), 24) * 3_600_000,
       cacheBytes: positive(v('HISTORY_CACHE_MB'), 160) * 1e6,
